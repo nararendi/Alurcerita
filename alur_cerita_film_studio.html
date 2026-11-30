@@ -152,8 +152,8 @@
         <div class="grid grid-cols-3 gap-2 sm:gap-4 mb-6">
             <div id="stepCard1" class="glass-panel rounded-xl p-3 sm:p-4 border-l-4 border-l-indigo-500 transition-all">
                 <div class="text-xs font-semibold text-indigo-400 uppercase tracking-wider">Langkah 1</div>
-                <div class="text-sm sm:text-base font-bold text-white mt-0.5">Upload & Potong Anti-CR</div>
-                <div class="text-xs text-zinc-400 mt-0.5 hidden sm:block">Potong otomatis per 3 detik & remix visual</div>
+                <div class="text-sm sm:text-base font-bold text-white mt-0.5">Upload & Ekstrak / Potong</div>
+                <div class="text-xs text-zinc-400 mt-0.5 hidden sm:block">Ekstrak adegan kilat atau potong MP4 normal speed</div>
             </div>
             <div id="stepCard2" class="glass-panel rounded-xl p-3 sm:p-4 border-l-4 border-l-zinc-700 opacity-60 transition-all">
                 <div class="text-xs font-semibold text-zinc-400 uppercase tracking-wider">Langkah 2</div>
@@ -206,7 +206,7 @@
                                 <div id="vidDuration" class="text-xs font-bold text-zinc-200">00:00</div>
                             </div>
                             <div>
-                                <div class="text-[11px] text-zinc-500">Total Klip (3 dtk)</div>
+                                <div class="text-[11px] text-zinc-500">Target Klip</div>
                                 <div id="vidClipsCount" class="text-xs font-bold text-indigo-400">0 Klip</div>
                             </div>
                             <div>
@@ -238,7 +238,7 @@
                                 </select>
                                 <div id="targetDurationBadgeDesc" class="mt-2 p-2.5 rounded-lg bg-zinc-900/60 border border-zinc-800/80 text-[11px] text-zinc-400 flex items-start gap-2">
                                     <i class="fa-solid fa-circle-info text-amber-400 mt-0.5"></i>
-                                    <span>Target <strong>~20 Menit</strong>: Video dipotong mencakup seluruh alur film (~36 adegan utama), menghasilkan file MP4 siap edit di CapCut, dan naskah alur cerita lengkap ~2.500 kata untuk jam tayang YouTube.</span>
+                                    <span>Target <strong>~20 Menit</strong>: Mencakup <strong>40 klip</strong> (@30 detik) sepanjang alur film, naskah ~2.500 kata, audio WAV, dan subtitle `.SRT` siap edit di CapCut.</span>
                                 </div>
                             </div>
 
@@ -266,11 +266,17 @@
                                 </label>
                             </div>
 
-                            <!-- Tombol Proses Video & Ekstrak Frame -->
-                            <button id="processVideoBtn" onclick="startAntiCopyrightProcess()" class="w-full mt-4 py-3 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-semibold text-sm shadow-lg shadow-indigo-500/25 flex items-center justify-center gap-2 transition active:scale-[0.99]">
-                                <i class="fa-solid fa-scissors"></i>
-                                <span>Potong Anti-Copyright & Baca Visual</span>
-                            </button>
+                            <!-- Tombol Proses Video: Ekstrak Cepat (~15 Detik) vs Render MP4 Penuh -->
+                            <div class="mt-4 flex flex-col gap-2">
+                                <button id="fastExtractBtn" onclick="startFastSceneExtract()" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold text-sm shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2 transition active:scale-[0.99]">
+                                    <i class="fa-solid fa-bolt"></i>
+                                    <span>Ekstrak Adegan Kilat (~15 Detik → Langsung Naskah)</span>
+                                </button>
+                                <button id="processVideoBtn" onclick="startAntiCopyrightProcess()" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-semibold text-xs shadow-lg shadow-indigo-500/20 flex items-center justify-center gap-2 transition active:scale-[0.99]">
+                                    <i class="fa-solid fa-scissors"></i>
+                                    <span>Potong & Render Video Anti-Copyright Full MP4 (Real-Time)</span>
+                                </button>
+                            </div>
 
                             <!-- Progress Bar Proses Video -->
                             <div id="videoProgressWrap" class="hidden mt-3">
@@ -519,8 +525,8 @@
         // ==========================================
         // KONFIGURASI API & STATE APLIKASI
         // ==========================================
-        // API Key tertanam permanen untuk deployment Vercel / self-hosting
-        const apiKey = "AQ.Ab8RN6KO3N_Fr0l9wUOsplkE6xJzuxljg5nosu6pkmsQxoQOZg";
+        // API Key opsional untuk deployment Vercel / self-hosting (disarankan isi via tombol 'Set API Key' agar tersimpan aman di browser)
+        const apiKey = "";
         const GEMINI_TEXT_MODEL = "gemini-3.8-flash";
         const GEMINI_TTS_MODEL = "gemini-3.8-flash-tts";
         const CANDIDATE_TEXT_MODELS = ["gemini-3.8-flash", "gemini-3.8-flash-lite"];
@@ -610,10 +616,11 @@
 
         function updateApiKeyBadge() {
             const activeKey = getActiveApiKey();
+            const hasPermanentKey = Boolean(apiKey && apiKey.trim() !== "" && !apiKey.startsWith("AQ."));
             const btnText = document.getElementById("apiKeyBtnText");
             const btn = document.getElementById("apiKeyHeaderBtn");
             if (activeKey !== "") {
-                btnText.textContent = (apiKey && apiKey.trim() !== "") ? "API Key Permanen" : "API Key Aktif";
+                btnText.textContent = hasPermanentKey ? "API Key Permanen" : "API Key Aktif";
                 btn.classList.remove("border-zinc-700");
                 btn.classList.add("border-emerald-500/40", "bg-emerald-500/10");
             } else {
@@ -669,12 +676,13 @@
             showToast("API Key di browser dihapus.", "info");
         }
 
-        // Otomatis cek apakah ada endpoint /api/config di Vercel (opsional jika pakai Vercel Serverless Function)
+        // Otomatis cek apakah ada endpoint /api/config di Vercel (hanya jika merespons JSON valid)
         async function loadServerlessConfigIfAvailable() {
             if (getActiveApiKey()) return;
             try {
                 const res = await fetch("/api/config");
-                if (res.ok) {
+                const ct = res.headers.get("content-type") || "";
+                if (res.ok && ct.includes("application/json")) {
                     const data = await res.json();
                     if (data && data.apiKey) {
                         localStorage.setItem("cinerecap_gemini_api_key", data.apiKey);
@@ -732,10 +740,10 @@
 
             sourceVideo.onloadedmetadata = () => {
                 appState.duration = sourceVideo.duration;
-                const totalClips = Math.max(1, Math.ceil(appState.duration / 3));
+                const plan = getDurationClipPlan(appState.duration);
 
                 document.getElementById("vidDuration").textContent = formatTime(appState.duration);
-                document.getElementById("vidClipsCount").textContent = `${totalClips} Klip`;
+                document.getElementById("vidClipsCount").textContent = `${plan.numScenes} Klip (@${plan.clipDurationSec}s)`;
                 document.getElementById("crStatusLabel").textContent = "Siap Diproses";
                 document.getElementById("crStatusLabel").className = "text-xs font-bold text-amber-400";
 
@@ -743,7 +751,7 @@
                 document.getElementById("videoWorkspace").classList.remove("hidden");
                 document.getElementById("resetBtn").classList.remove("hidden");
 
-                // Tombol generate naskah dikunci sampai video anti-copyright selesai dipotong di Langkah 1
+                // Tombol generate naskah dikunci sampai klip adegan diekstrak/dipotong di Langkah 1
                 const genBtn = document.getElementById("generateScriptBtn");
                 if (genBtn) {
                     genBtn.disabled = true;
@@ -751,12 +759,12 @@
                 }
                 const badge = document.getElementById("scriptReadyBadge");
                 if (badge) {
-                    badge.innerHTML = `<i class="fa-solid fa-clock mr-1"></i> Potong Video di Langkah 1 Dulu`;
+                    badge.innerHTML = `<i class="fa-solid fa-clock mr-1"></i> Ekstrak / Potong Video di Langkah 1 Dulu`;
                     badge.className = "self-start sm:self-auto text-[10px] text-amber-400 bg-amber-500/10 px-2.5 py-1 rounded-md border border-amber-500/20 font-bold whitespace-nowrap";
                 }
 
-                updateStatusBadge("Video Siap • Mulai Potong Anti-Copyright", "amber");
-                showToast(`Video "${file.name}" berhasil dimuat! Klik tombol 'Mulai Potong Video Anti-Copyright' di Langkah 1.`, "info");
+                updateStatusBadge("Video Siap • Pilih Ekstrak Cepat / Potong MP4", "amber");
+                showToast(`Video "${file.name}" siap! Klik 'Ekstrak Adegan Kilat' (~15 detik) untuk langsung bikin naskah, atau 'Potong Full MP4'.`, "info");
             };
         }
 
@@ -774,7 +782,11 @@
                 processedVideoDuration: 0,
                 generatedScriptText: "",
                 sceneBreakdowns: [],
-                audioBlobUrl: null
+                audioBlobUrl: null,
+                stopRequested: false,
+                completedPcmChunks: [],
+                ttsChunksList: [],
+                ttsSampleRate: 24000
             };
 
             document.getElementById("videoInput").value = "";
@@ -783,8 +795,15 @@
             document.getElementById("resetBtn").classList.add("hidden");
             document.getElementById("framesPreviewPanel").classList.add("hidden");
             document.getElementById("processedVideoResult").classList.add("hidden");
+            document.getElementById("videoProgressWrap").classList.add("hidden");
             document.getElementById("sceneBreakdownBox").classList.add("hidden");
             document.getElementById("audioResultBox").classList.add("hidden");
+            const ttsLoad = document.getElementById("ttsLoadingBox");
+            if (ttsLoad) ttsLoad.classList.add("hidden");
+            const ttsRes = document.getElementById("ttsResumeRow");
+            if (ttsRes) ttsRes.classList.add("hidden");
+            const extraCtx = document.getElementById("extraContextInput");
+            if (extraCtx) extraCtx.value = "";
             document.getElementById("scriptOutput").value = "";
             document.getElementById("generateScriptBtn").disabled = true;
             updateWordCount();
@@ -910,16 +929,63 @@
             }
         }
 
-        // Helper untuk menunggu hingga video berpindah waktu (seeked)
-        function seekVideo(video, time) {
+        // Helper untuk menunggu hingga video berpindah waktu (seeked) dengan batas waktu aman (anti-stuck)
+        function seekVideo(video, time, timeoutMs = 5000) {
             return new Promise((res) => {
-                const onSeeked = () => {
-                    video.removeEventListener('seeked', onSeeked);
+                let done = false;
+                const finish = () => {
+                    if (done) return;
+                    done = true;
+                    clearTimeout(timer);
+                    video.removeEventListener('seeked', finish);
                     res();
                 };
-                video.addEventListener('seeked', onSeeked);
-                video.currentTime = Math.max(0, Math.min(video.duration - 0.1, time));
+                const timer = setTimeout(finish, timeoutMs);
+                video.addEventListener('seeked', finish);
+                try {
+                    const safeDuration = isFinite(video.duration) ? video.duration : 0;
+                    video.currentTime = Math.max(0, Math.min(Math.max(0, safeDuration - 0.1), time));
+                } catch (_) {
+                    finish();
+                }
             });
+        }
+
+        // Hitung rencana pembagian klip agar UI, Ekstrak Cepat, dan Pemotong MP4 selalu konsisten
+        function getDurationClipPlan(filmDuration) {
+            const targetMinutes = parseInt(document.getElementById("targetDurationSelect")?.value) || 20;
+            let targetTotalSeconds = targetMinutes * 60;
+            let numScenes = 40;
+            let clipDurationSec = 30;
+
+            if (targetMinutes <= 3) {
+                numScenes = 15;
+                clipDurationSec = 12; // 15 klip x 12s = 180s (03:00)
+            } else if (targetMinutes <= 10) {
+                numScenes = 30;
+                clipDurationSec = 20; // 30 klip x 20s = 600s (10:00)
+            } else if (targetMinutes <= 15) {
+                numScenes = 36;
+                clipDurationSec = 25; // 36 klip x 25s = 900s (15:00)
+            } else {
+                numScenes = 40;
+                clipDurationSec = 30; // 40 klip x 30s = 1.200s (20:00)
+            }
+
+            if (filmDuration && filmDuration > 0 && filmDuration < targetTotalSeconds) {
+                targetTotalSeconds = Math.max(15, filmDuration * 0.95);
+                clipDurationSec = Math.max(4, Math.floor(targetTotalSeconds / numScenes));
+            }
+
+            const maxPossibleStart = Math.max(0.5, (filmDuration || targetTotalSeconds) - clipDurationSec - 0.5);
+            const interval = Math.max(clipDurationSec * 0.8, maxPossibleStart / (numScenes - 1 || 1));
+            const timestamps = [];
+            for (let idx = 0; idx < numScenes; idx++) {
+                const t = Math.min(maxPossibleStart, 0.5 + idx * interval);
+                timestamps.push(t);
+            }
+
+            return { targetMinutes, targetTotalSeconds, numScenes, clipDurationSec, timestamps };
         }
 
         // Helper untuk sinkronisasi render frame video berikutnya (Aman untuk Background Tab!)
@@ -962,15 +1028,167 @@
         function updateDurationTargetUI() {
             const val = parseInt(document.getElementById("targetDurationSelect")?.value) || 20;
             const desc = document.getElementById("targetDurationBadgeDesc");
+            if (appState.duration > 0) {
+                const plan = getDurationClipPlan(appState.duration);
+                const clipsEl = document.getElementById("vidClipsCount");
+                if (clipsEl) clipsEl.textContent = `${plan.numScenes} Klip (@${plan.clipDurationSec}s)`;
+            }
             if (!desc) return;
             if (val >= 20) {
-                desc.innerHTML = `<i class="fa-solid fa-circle-info text-amber-400 mt-0.5"></i> <span>Target <strong>~20 Menit</strong>: Video dipotong mencakup seluruh alur film (~36 adegan utama), menghasilkan file MP4 ~150-250MB, dan naskah alur cerita lengkap ~2.500 kata untuk monetisasi YouTube 4.000 jam tayang.</span>`;
+                desc.innerHTML = `<i class="fa-solid fa-circle-info text-amber-400 mt-0.5"></i> <span>Target <strong>~20 Menit</strong>: Mencakup <strong>40 klip</strong> (@30 detik) sepanjang alur film, naskah ~2.500 kata, audio WAV, dan subtitle <code>.SRT</code> siap edit di CapCut.</span>`;
             } else if (val >= 15) {
-                desc.innerHTML = `<i class="fa-solid fa-circle-info text-indigo-400 mt-0.5"></i> <span>Target <strong>~15 Menit</strong>: Video dipotong mencakup ~30 adegan kunci, file MP4 ~100-150MB, dan naskah narasi lengkap ~1.800 kata.</span>`;
+                desc.innerHTML = `<i class="fa-solid fa-circle-info text-indigo-400 mt-0.5"></i> <span>Target <strong>~15 Menit</strong>: Mencakup <strong>36 klip</strong> (@25 detik) sepanjang alur film dan naskah narasi lengkap ~1.800 kata.</span>`;
             } else if (val >= 10) {
-                desc.innerHTML = `<i class="fa-solid fa-circle-info text-indigo-400 mt-0.5"></i> <span>Target <strong>~10 Menit</strong>: Video dipotong mencakup ~24 adegan kunci, file MP4 ~70-100MB, dan naskah narasi ~1.250 kata.</span>`;
+                desc.innerHTML = `<i class="fa-solid fa-circle-info text-indigo-400 mt-0.5"></i> <span>Target <strong>~10 Menit</strong>: Mencakup <strong>30 klip</strong> (@20 detik) sepanjang alur film dan naskah narasi ~1.250 kata.</span>`;
             } else {
-                desc.innerHTML = `<i class="fa-solid fa-circle-info text-emerald-400 mt-0.5"></i> <span>Target <strong>~2-3 Menit</strong>: Video teaser/Shorts dipotong cepat (~16 klip), file MP4 ~15-25MB, dan naskah narasi ringkas ~350 kata.</span>`;
+                desc.innerHTML = `<i class="fa-solid fa-circle-info text-emerald-400 mt-0.5"></i> <span>Target <strong>~3 Menit</strong>: Mencakup <strong>15 klip</strong> (@12 detik) untuk teaser/Shorts dan naskah narasi ringkas ~350 kata.</span>`;
+            }
+        }
+
+        // MODE CEPAT (~15 Detik): Ekstrak Awal, Tengah, & Akhir tiap klip tanpa re-encode MP4 real-time
+        async function startFastSceneExtract() {
+            if (!appState.videoUrl) {
+                showToast("Upload dulu video MP4-nya bro!", "warning");
+                return;
+            }
+
+            const fastBtn = document.getElementById("fastExtractBtn");
+            const procBtn = document.getElementById("processVideoBtn");
+            const progressWrap = document.getElementById("videoProgressWrap");
+            const progressBar = document.getElementById("videoProgressBar");
+            const progressPct = document.getElementById("videoProgressPct");
+            const progressLabel = document.getElementById("videoProgressLabel");
+            const stopBtn = document.getElementById("stopEarlyBtn");
+
+            if (fastBtn) {
+                fastBtn.disabled = true;
+                fastBtn.classList.add("opacity-60", "cursor-not-allowed");
+            }
+            if (procBtn) {
+                procBtn.disabled = true;
+                procBtn.classList.add("opacity-60", "cursor-not-allowed");
+            }
+            if (stopBtn) stopBtn.classList.add("hidden");
+            progressWrap.classList.remove("hidden");
+            progressBar.style.width = "0%";
+            progressPct.textContent = "0%";
+            updateStatusBadge("Mengekstrak Adegan Kilat...", "indigo");
+
+            let hiddenVid = null;
+            try {
+                hiddenVid = document.createElement("video");
+                hiddenVid.src = appState.videoUrl;
+                hiddenVid.muted = true;
+                hiddenVid.playsInline = true;
+                hiddenVid.preload = "auto";
+                hiddenVid.style.position = "fixed";
+                hiddenVid.style.bottom = "0px";
+                hiddenVid.style.right = "0px";
+                hiddenVid.style.width = "4px";
+                hiddenVid.style.height = "4px";
+                hiddenVid.style.opacity = "0.01";
+                hiddenVid.style.pointerEvents = "none";
+                hiddenVid.style.zIndex = "-1";
+                document.body.appendChild(hiddenVid);
+
+                await new Promise((resolve, reject) => {
+                    const timer = setTimeout(() => reject(new Error("Timeout memuat metadata video.")), 15000);
+                    hiddenVid.onloadeddata = () => { clearTimeout(timer); resolve(); };
+                    hiddenVid.onerror = () => { clearTimeout(timer); reject(new Error("Format video tidak dapat didekode oleh browser.")); };
+                });
+
+                const filmDuration = hiddenVid.duration;
+                const { clipDurationSec, timestamps } = getDurationClipPlan(filmDuration);
+                const aspect = hiddenVid.videoHeight / hiddenVid.videoWidth || (9 / 16);
+
+                const aiCanvas = document.createElement("canvas");
+                aiCanvas.width = 384;
+                aiCanvas.height = Math.max(160, Math.round(384 * aspect));
+                const aiCtx = aiCanvas.getContext("2d");
+
+                appState.extractedFrames = [];
+                appState.processedVideoDuration = timestamps.length * clipDurationSec;
+
+                for (let i = 0; i < timestamps.length; i++) {
+                    const startTime = timestamps[i];
+                    const clipStartSec = i * clipDurationSec;
+                    const clipEndSec = (i + 1) * clipDurationSec;
+                    const timelineStart = formatTime(clipStartSec);
+                    const timelineEnd = formatTime(clipEndSec);
+                    const targetWordsForClip = Math.max(15, Math.round(clipDurationSec * 2.2));
+
+                    progressLabel.textContent = `Ekstrak cepat klip #${i + 1}/${timestamps.length} (${timelineStart} - ${timelineEnd})...`;
+
+                    // Seek cepat ke Awal, Tengah (45%), & Akhir (85%) klip tanpa menunggu playback real-time
+                    await seekVideo(hiddenVid, startTime);
+                    aiCtx.drawImage(hiddenVid, 0, 0, aiCanvas.width, aiCanvas.height);
+                    const dataUrl = aiCanvas.toDataURL("image/jpeg", 0.65);
+                    const kfs = [dataUrl.split(",")[1]];
+
+                    const midT = Math.min(filmDuration - 0.1, startTime + clipDurationSec * 0.45);
+                    await seekVideo(hiddenVid, midT);
+                    aiCtx.drawImage(hiddenVid, 0, 0, aiCanvas.width, aiCanvas.height);
+                    kfs.push(aiCanvas.toDataURL("image/jpeg", 0.60).split(",")[1]);
+
+                    const endT = Math.min(filmDuration - 0.1, startTime + clipDurationSec * 0.85);
+                    await seekVideo(hiddenVid, endT);
+                    aiCtx.drawImage(hiddenVid, 0, 0, aiCanvas.width, aiCanvas.height);
+                    kfs.push(aiCanvas.toDataURL("image/jpeg", 0.60).split(",")[1]);
+
+                    appState.extractedFrames.push({
+                        clipIndex: i + 1,
+                        timelineStart,
+                        timelineEnd,
+                        clipStartSec,
+                        clipEndSec,
+                        clipDurationSec,
+                        targetWords: targetWordsForClip,
+                        seconds: startTime,
+                        timeFormatted: formatTime(startTime),
+                        dataUrl,
+                        base64: kfs[0],
+                        keyframes: kfs
+                    });
+
+                    const pct = Math.min(100, Math.round(((i + 1) / timestamps.length) * 100));
+                    progressBar.style.width = `${pct}%`;
+                    progressPct.textContent = `${pct}%`;
+                }
+
+                renderFramesPreviewStrip();
+
+                document.getElementById("crStatusLabel").textContent = "Ekstrak Cepat Siap ✓";
+                document.getElementById("crStatusLabel").className = "text-xs font-bold text-emerald-400";
+
+                const scriptGenBtn = document.getElementById("generateScriptBtn");
+                if (scriptGenBtn) {
+                    scriptGenBtn.disabled = false;
+                    scriptGenBtn.classList.remove("opacity-60", "cursor-not-allowed");
+                }
+
+                const scriptReadyBadge = document.getElementById("scriptReadyBadge");
+                if (scriptReadyBadge) {
+                    scriptReadyBadge.innerHTML = `<i class="fa-solid fa-bolt mr-1 text-emerald-400"></i> ✓ Siap (${appState.extractedFrames.length} Klip Ekstrak Kilat)`;
+                    scriptReadyBadge.className = "self-start sm:self-auto text-[10px] text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-md border border-emerald-500/20 font-bold whitespace-nowrap";
+                }
+
+                setActiveStep(2);
+                updateStatusBadge("Adegan Siap • Lanjut Generate Naskah", "emerald");
+                showToast(`Ekstrak cepat selesai (${appState.extractedFrames.length} klip)! Klik 'Hasilkan Naskah Alur Cerita' di Langkah 2.`, "success");
+            } catch (err) {
+                console.error(err);
+                showToast("Gagal ekstrak cepat: " + err.message, "error");
+                updateStatusBadge("Gagal Ekstrak Adegan", "zinc");
+            } finally {
+                if (hiddenVid && hiddenVid.parentNode) hiddenVid.parentNode.removeChild(hiddenVid);
+                if (fastBtn) {
+                    fastBtn.disabled = false;
+                    fastBtn.classList.remove("opacity-60", "cursor-not-allowed");
+                }
+                if (procBtn) {
+                    procBtn.disabled = false;
+                    procBtn.classList.remove("opacity-60", "cursor-not-allowed");
+                }
             }
         }
 
@@ -993,6 +1211,7 @@
             }
 
             const btn = document.getElementById("processVideoBtn");
+            const fastBtn = document.getElementById("fastExtractBtn");
             const progressWrap = document.getElementById("videoProgressWrap");
             const progressBar = document.getElementById("videoProgressBar");
             const progressPct = document.getElementById("videoProgressPct");
@@ -1001,6 +1220,10 @@
 
             btn.disabled = true;
             btn.classList.add("opacity-60", "cursor-not-allowed");
+            if (fastBtn) {
+                fastBtn.disabled = true;
+                fastBtn.classList.add("opacity-60", "cursor-not-allowed");
+            }
             progressWrap.classList.remove("hidden");
             progressBar.style.width = "0%";
             progressPct.textContent = "0%";
@@ -1044,8 +1267,9 @@
                 document.body.appendChild(hiddenVid);
 
                 await new Promise((resolve, reject) => {
-                    hiddenVid.onloadeddata = resolve;
-                    hiddenVid.onerror = reject;
+                    const timer = setTimeout(() => reject(new Error("Timeout memuat metadata video.")), 15000);
+                    hiddenVid.onloadeddata = () => { clearTimeout(timer); resolve(); };
+                    hiddenVid.onerror = () => { clearTimeout(timer); reject(new Error("Format video tidak didukung oleh browser.")); };
                 });
 
                 const canvas = document.getElementById("processingCanvas");
@@ -1060,39 +1284,7 @@
                 canvas.height = targetH;
 
                 const filmDuration = hiddenVid.duration;
-
-                // Konfigurasi klip per durasi agar narasi dan video pas berdampingan 1:1 di CapCut
-                let numScenes = 36;
-                let clipDurationSec = 12;
-
-                if (targetMinutes <= 3) {
-                    numScenes = 15;
-                    clipDurationSec = 12; // 15 klip x 12 detik = 180 detik (03:00)
-                } else if (targetMinutes <= 10) {
-                    numScenes = 30;
-                    clipDurationSec = 20; // 30 klip x 20 detik = 600 detik (10:00)
-                } else if (targetMinutes <= 15) {
-                    numScenes = 36;
-                    clipDurationSec = 25; // 36 klip x 25 detik = 900 detik (15:00)
-                } else {
-                    numScenes = 40;
-                    clipDurationSec = 30; // 40 klip x 30 detik = 1.200 detik (20:00)
-                }
-
-                // Jika durasi film asli lebih pendek dari target, sesuaikan secara proporsional
-                if (filmDuration < targetTotalSeconds) {
-                    targetTotalSeconds = Math.max(15, filmDuration * 0.95);
-                    clipDurationSec = Math.max(4, Math.floor(targetTotalSeconds / numScenes));
-                }
-
-                // Sebarkan titik awal adegan (timestamps) merata dari awal hingga akhir film
-                const maxPossibleStart = Math.max(0.5, filmDuration - clipDurationSec - 0.5);
-                const interval = Math.max(clipDurationSec * 0.8, maxPossibleStart / (numScenes - 1 || 1));
-                const timestamps = [];
-                for (let idx = 0; idx < numScenes; idx++) {
-                    const t = Math.min(maxPossibleStart, 0.5 + idx * interval);
-                    timestamps.push(t);
-                }
+                const { clipDurationSec, timestamps } = getDurationClipPlan(filmDuration);
 
                 appState.extractedFrames = [];
 
@@ -1176,8 +1368,16 @@
 
                     progressLabel.textContent = `Memotong klip #${i + 1}/${timestamps.length} (${timelineStart} - ${timelineEnd}) • Normal 1.0x Speed...`;
 
+                    if (mediaRecorder && mediaRecorder.state === "recording") {
+                        try { mediaRecorder.pause(); } catch (_) {}
+                    }
+
                     // Seek ke detik awal adegan di film asli
                     await seekVideo(hiddenVid, startTime);
+
+                    if (mediaRecorder && mediaRecorder.state === "paused") {
+                        try { mediaRecorder.resume(); } catch (_) {}
+                    }
 
                     // A. Ambil KEYFRAME AWAL (untuk visual prompt AI & timeline strip)
                     aiCtx.save();
@@ -1380,6 +1580,11 @@
                 if (stopBtn) stopBtn.classList.add("hidden");
                 btn.disabled = false;
                 btn.classList.remove("opacity-60", "cursor-not-allowed");
+                const fastBtnEl = document.getElementById("fastExtractBtn");
+                if (fastBtnEl) {
+                    fastBtnEl.disabled = false;
+                    fastBtnEl.classList.remove("opacity-60", "cursor-not-allowed");
+                }
             }
         }
 
@@ -1734,8 +1939,20 @@ ${extraContext ? "KONTEKS FILM DARI KREATOR: " + extraContext : ""}
                     } else if (cleanText.startsWith("```")) {
                         cleanText = cleanText.replace(/^```\s*/, "").replace(/\s*```$/, "");
                     }
-                    const parsed = JSON.parse(cleanText);
-                    const batchItems = parsed.sceneAlignments || [];
+                    let parsed = {};
+                    let batchItems = [];
+                    try {
+                        parsed = JSON.parse(cleanText);
+                        batchItems = Array.isArray(parsed.sceneAlignments) ? parsed.sceneAlignments : [];
+                    } catch (parseErr) {
+                        console.warn(`Batch ${bIdx + 1} JSON parse fallback:`, parseErr);
+                        const narMatches = [...cleanText.matchAll(/"narrationLine"\s*:\s*"((?:[^"\\]|\\.)*)"/g)];
+                        batchItems = narMatches.map((m, idx) => ({
+                            clipIndex: batchFrames[idx]?.clipIndex || (firstClip + idx),
+                            visualAction: `Adegan pada ${batchFrames[idx]?.timeFormatted || ""}`,
+                            narrationLine: m[1].replace(/\\n/g, " ").replace(/\\"/g, '"')
+                        }));
+                    }
 
                     // Petakan tepat 1:1 ke setiap frame di batch ini agar tidak ada klip yang terlewat
                     batchFrames.forEach((frame, idx) => {
@@ -1970,8 +2187,7 @@ ${extraContext ? "KONTEKS FILM DARI KREATOR: " + extraContext : ""}
                             contents: [{
                                 role: "user",
                                 parts: [{
-                                    text,
-                                    speechMetadata: { style: styleDirective }
+                                    text
                                 }]
                             }],
                             generationConfig: {
@@ -1979,23 +2195,6 @@ ${extraContext ? "KONTEKS FILM DARI KREATOR: " + extraContext : ""}
                                 speechConfig: {
                                     voiceConfig: {
                                         prebuiltVoiceConfig: { voiceName: voiceName }
-                                    }
-                                }
-                            }
-                        },
-                        {
-                            contents: [{
-                                role: "user",
-                                parts: [{
-                                    text,
-                                    speechMetadata: { style: styleDirective }
-                                }]
-                            }],
-                            generationConfig: {
-                                responseModalities: ["AUDIO"],
-                                speechConfig: {
-                                    voiceConfig: {
-                                        voice: voiceName
                                     }
                                 }
                             }
@@ -2011,7 +2210,7 @@ ${extraContext ? "KONTEKS FILM DARI KREATOR: " + extraContext : ""}
                                 responseModalities: ["AUDIO"],
                                 speechConfig: {
                                     voiceConfig: {
-                                        prebuiltVoiceConfig: { voiceName: voiceName }
+                                        voice: voiceName
                                     }
                                 }
                             }
@@ -2121,7 +2320,7 @@ ${extraContext ? "KONTEKS FILM DARI KREATOR: " + extraContext : ""}
 
         // Kelompokkan teks per [Klip X] agar tiap checkpoint durasi audio terkunci 1:1 dengan potongan video
         function buildClipSyncedTtsGroups(rawScript, maxWordsPerGroup = 380) {
-            const klipRegex = /\[Klip\s*(\d+)[^\]]*\]\s*([\s\S]*?)(?=(?:\[Klip|\Z))/gi;
+            const klipRegex = /\[Klip\s*(\d+)[^\]]*\]\s*([\s\S]*?)(?=(?:\[Klip|$))/gi;
             const parsedClips = [];
             let match;
             while ((match = klipRegex.exec(rawScript)) !== null) {
@@ -2358,7 +2557,7 @@ ${extraContext ? "KONTEKS FILM DARI KREATOR: " + extraContext : ""}
             let srtBlocks = [];
 
             // 1. Coba parse berdasarkan penanda [Klip X • 00:00 - 00:12]
-            const klipRegex = /\[Klip\s*(\d+)[^\]]*\]\s*([\s\S]*?)(?=(?:\[Klip|\Z))/gi;
+            const klipRegex = /\[Klip\s*(\d+)[^\]]*\]\s*([\s\S]*?)(?=(?:\[Klip|$))/gi;
             let match;
             let parsedFromScript = [];
             while ((match = klipRegex.exec(scriptText)) !== null) {
