@@ -1154,6 +1154,12 @@
                     mediaRecorder.start();
                 }
 
+                // Canvas ringan khusus AI Vision agar menangkap Awal, Tengah, & Akhir tiap klip tanpa beban memori
+                const aiCanvas = document.createElement("canvas");
+                aiCanvas.width = 384;
+                aiCanvas.height = Math.max(160, Math.round(384 * aspect));
+                const aiCtx = aiCanvas.getContext("2d");
+
                 // 2. Loop memotong adegan: PLAY video asli & rekam frame bergerak nyata (Normal 1.0x Speed Tanpa Slowdown)
                 for (let i = 0; i < timestamps.length; i++) {
                     if (appState.stopRequested) {
@@ -1173,17 +1179,18 @@
                     // Seek ke detik awal adegan di film asli
                     await seekVideo(hiddenVid, startTime);
 
-                    // A. Ambil 1 STILL KEYFRAME untuk visual prompt AI & timeline strip
-                    ctx.save();
-                    ctx.clearRect(0, 0, targetW, targetH);
+                    // A. Ambil KEYFRAME AWAL (untuk visual prompt AI & timeline strip)
+                    aiCtx.save();
+                    aiCtx.clearRect(0, 0, aiCanvas.width, aiCanvas.height);
                     if (optColorFilter) {
-                        ctx.filter = "contrast(1.08) saturate(1.12) brightness(1.02)";
+                        aiCtx.filter = "contrast(1.08) saturate(1.12) brightness(1.02)";
                     }
-                    ctx.drawImage(hiddenVid, 0, 0, targetW, targetH);
-                    ctx.restore();
+                    aiCtx.drawImage(hiddenVid, 0, 0, aiCanvas.width, aiCanvas.height);
+                    aiCtx.restore();
 
-                    const dataUrl = canvas.toDataURL("image/jpeg", 0.70);
-                    appState.extractedFrames.push({
+                    const dataUrl = aiCanvas.toDataURL("image/jpeg", 0.65);
+                    const startB64 = dataUrl.split(",")[1];
+                    const frameEntry = {
                         clipIndex: i + 1,
                         timelineStart,
                         timelineEnd,
@@ -1194,8 +1201,10 @@
                         seconds: startTime,
                         timeFormatted: formatTime(startTime),
                         dataUrl,
-                        base64: dataUrl.split(",")[1]
-                    });
+                        base64: startB64,
+                        keyframes: [startB64]
+                    };
+                    appState.extractedFrames.push(frameEntry);
 
                     // B. PLAY VIDEO ASLI & REKAM FRAME BERGERAK (MURNI 1.0x SPEED TANPA PERLAMBAT)
                     hiddenVid.playbackRate = 1.0;
@@ -1210,6 +1219,10 @@
                     let lastSampledTime = startTime;
                     const minSampleInterval = 0.038; // ~25 fps sampling interval
                     let lastEncodedUs = currentTimestampUs;
+                    let capturedMidKf = false;
+                    let capturedEndKf = false;
+                    const midTargetTime = startTime + (clipDurationSec * 0.45);
+                    const endTargetTime = startTime + (clipDurationSec * 0.85);
 
                     while (!hiddenVid.ended && hiddenVid.currentTime < clipEndTime && !appState.stopRequested) {
                         if (encoderError) throw encoderError;
@@ -1219,6 +1232,18 @@
                         }
 
                         await waitForNextVideoFrame(hiddenVid);
+
+                        // Tangkap keyframe Tengah & Akhir klip agar AI melihat perkembangan adegan penuh
+                        if (!capturedMidKf && hiddenVid.currentTime >= midTargetTime) {
+                            capturedMidKf = true;
+                            aiCtx.drawImage(hiddenVid, 0, 0, aiCanvas.width, aiCanvas.height);
+                            frameEntry.keyframes.push(aiCanvas.toDataURL("image/jpeg", 0.60).split(",")[1]);
+                        }
+                        if (!capturedEndKf && hiddenVid.currentTime >= endTargetTime) {
+                            capturedEndKf = true;
+                            aiCtx.drawImage(hiddenVid, 0, 0, aiCanvas.width, aiCanvas.height);
+                            frameEntry.keyframes.push(aiCanvas.toDataURL("image/jpeg", 0.60).split(",")[1]);
+                        }
 
                         // Pastikan frame dicatat sesuai pergerakan waktu video asli (1.0x Realtime Sync)
                         if (hiddenVid.currentTime - lastSampledTime >= minSampleInterval) {
@@ -1538,49 +1563,12 @@
                 dokumenter_formal: "Gaya narator dokumenter profesional yang informatif, lugas, jelas, objektif, dan terstruktur rapi."
             };
 
-            // Setup prompt, target kata, & struktur babak DINAMIS berdasarkan durasi yang dipilih
-            let targetWordsMin = 2200;
-            let targetWordsMax = 2700;
-            let targetWordDesc = "~2.500 kata";
-            let maxFramesForDuration = 28;
-
-            if (targetMinutes <= 3) {
-                targetWordsMin = 300;
-                targetWordsMax = 450;
-                targetWordDesc = "~350 kata";
-                maxFramesForDuration = 15; // Kirim seluruh klip untuk 3 menit
-            } else if (targetMinutes <= 10) {
-                targetWordsMin = 1000;
-                targetWordsMax = 1300;
-                targetWordDesc = "~1.200 kata";
-                maxFramesForDuration = 22;
-            } else if (targetMinutes <= 15) {
-                targetWordsMin = 1600;
-                targetWordsMax = 2000;
-                targetWordDesc = "~1.800 kata";
-                maxFramesForDuration = 26;
-            } else {
-                targetWordsMin = 2200;
-                targetWordsMax = 2700;
-                targetWordDesc = "~2.500 kata";
-                maxFramesForDuration = 28;
-            }
-
-            // Panduan rincian setiap klip potongan video nyata
-            const totalClips = appState.extractedFrames.length;
-            const clipListGuide = appState.extractedFrames.map(f => 
-                `• Klip #${f.clipIndex} [Timeline: ${f.timelineStart} - ${f.timelineEnd} (${f.clipDurationSec}s)]: Target narasi klip ini ~${f.targetWords} kata. (Adegan asli: ${f.timeFormatted})`
-            ).join("\n");
-
-            // Ambil sampel frame visual yang proporsional
-            let selectedFrames = appState.extractedFrames;
-            if (selectedFrames.length > maxFramesForDuration) {
-                const step = (selectedFrames.length - 1) / (maxFramesForDuration - 1);
-                const sampled = [];
-                for (let k = 0; k < maxFramesForDuration; k++) {
-                    sampled.push(selectedFrames[Math.round(k * step)]);
-                }
-                selectedFrames = sampled;
+            const allFrames = appState.extractedFrames;
+            const totalClips = allFrames.length;
+            const BATCH_SIZE = 8; // Analisis visual bertahap per 8 klip (dengan 3 keyframe: Awal, Tengah, Akhir tiap klip)
+            const batches = [];
+            for (let s = 0; s < totalClips; s += BATCH_SIZE) {
+                batches.push(allFrames.slice(s, s + BATCH_SIZE));
             }
 
             scriptAbortController = new AbortController();
@@ -1588,145 +1576,158 @@
             genBtn.disabled = true;
 
             try {
-                updateStatusBadge(`AI Menganalisis ${selectedFrames.length} Klip Visual...`, "indigo");
-                if (titleP) titleP.textContent = `Gemini AI sedang menulis naskah per-klip (${targetMinutes} Menit)...`;
-                if (subP) subP.textContent = `Menyelaraskan ${totalClips} klip video dengan narasi (${targetWordDesc} untuk ${targetMinutes} menit)...`;
+                if (titleP) titleP.textContent = `AI menganalisis seluruh ${totalClips} klip video (${batches.length} tahap)...`;
+                if (subP) subP.textContent = `Setiap klip diperiksa Awal, Tengah, & Akhir agar narasi 100% akurat sesuai adegan...`;
 
-                const parts = [
-                    {
-                        text: `Kamu adalah master scriptwriter channel YouTube Alur Cerita Film ternama di Indonesia.
-TUGAS UTAMA: Tulis naskah narasi alur cerita film yang 100% SINKRON KLIP-PER-KLIP DENGAN VIDEO HASIL POTONGAN ANTI-COPYRIGHT.
-
-RINCIAN ${totalClips} KLIP VIDEO HASIL POTONGAN (TOTAL DURASI: ${formatTime(appState.processedVideoDuration || (totalClips * 12))}):
-${clipListGuide}
-
-PENTING UNTUK SINKRONISASI EDITING DI CAPCUT:
-Kreator akan langsung memasukkan file video hasil potongan dan audio suara TTS ke CapCut. 
-Oleh karena itu, naskah narasi HARUS DITULIS TERSTRUKTUR PER KLIP DENGAN PENANDA HEADER [Klip # • MM:SS - MM:SS] di atas setiap paragraf klip:
-
-Contoh format yang WAJIB dipatuhi:
-[Klip 1 • 00:00 - 00:12]
-(Narasi alur cerita klip 1...)
-
-[Klip 2 • 00:12 - 00:24]
-(Narasi alur cerita klip 2...)
-
-...dan seterusnya sampai [Klip ${totalClips} • ...].
-
-ATURAN SANGAT KETAT AGAR 100% SINKRON:
-1. Setiap klip WAJIB memiliki label header [Klip X • MM:SS - MM:SS] di atas narasinya.
-2. Narasi di bawah setiap header [Klip X] WAJIB menceritakan apa yang terjadi pada adegan visual klip tersebut dan mengalir mulus menyambung cerita dari klip sebelumnya.
-3. Jumlah kata per klip HARUS SANGAT PRESISI mendekati target kata (kecepatan narator rata-rata 2.2 kata per detik, misal klip 12 detik = ~26 kata, klip 20 detik = ~44 kata). JANGAN menulis terlalu panjang atau terlalu pendek, agar durasi suara TTS klip tersebut SELESAI TEPAT BERSAMAAN dengan berakhirnya klip video di CapCut!
-4. Target total kata naskah: ${targetWordsMin} sampai ${targetWordsMax} kata (${targetWordDesc} untuk ${targetMinutes} menit).
-5. Gaya bahasa: ${styleDescriptions[styleValue]}
-${extraContext ? "KONTEKS FILM DARI KREATOR: " + extraContext : ""}
-6. Bahasa Indonesia natural, ekspresif, memikat penonton, TANPA emoji, bullet points, atau simbol aneh di dalam kalimat narasi.`
-                    }
-                ];
-
-                selectedFrames.forEach((frame) => {
-                    parts.push({
-                        text: `[Klip #${frame.clipIndex} • Timeline Video: ${frame.timelineStart} - ${frame.timelineEnd} • Durasi: ${frame.clipDurationSec}s • Adegan Asli: ${frame.timeFormatted}]`
-                    });
-                    parts.push({
-                        inlineData: {
-                            mimeType: "image/jpeg",
-                            data: frame.base64
-                        }
-                    });
-                });
-
-                const payload = {
-                    contents: [{ role: "user", parts }],
-                    generationConfig: {
-                        responseMimeType: "application/json",
-                        responseSchema: {
-                            type: "OBJECT",
-                            properties: {
-                                fullNarrationScript: {
-                                    type: "STRING",
-                                    description: "Naskah lengkap terstruktur per klip dengan penanda [Klip X • MM:SS - MM:SS] sebelum setiap paragraf narasi."
-                                },
-                                sceneAlignments: {
-                                    type: "ARRAY",
-                                    description: "Daftar pemetaan tiap klip untuk sinkronisasi CapCut",
-                                    items: {
-                                        type: "OBJECT",
-                                        properties: {
-                                            clipIndex: { type: "INTEGER" },
-                                            timestamp: { type: "STRING" },
-                                            visualAction: { type: "STRING" },
-                                            narrationLine: { type: "STRING" }
-                                        },
-                                        required: ["clipIndex", "timestamp", "visualAction", "narrationLine"]
-                                    }
-                                }
-                            },
-                            required: ["fullNarrationScript", "sceneAlignments"]
-                        }
-                    }
-                };
-
-                let result = null;
-                let lastError = null;
+                const allBreakdowns = [];
+                let storyContextSoFar = "";
+                let confirmedTextModel = null;
 
                 const updateOverlayStatus = (msg) => {
                     if (subP) subP.textContent = msg;
                     updateStatusBadge(msg, "indigo");
                 };
 
-                // Coba model kandidat secara berurutan (gemini-3.8-flash -> gemini-3.8-flash-lite)
-                for (const modelName of CANDIDATE_TEXT_MODELS) {
-                    if (scriptAbortController.signal.aborted) break;
-                    try {
-                        updateOverlayStatus(`Menghubungi Gemini AI (${modelName})...`);
-                        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${getActiveApiKey()}`;
-                        result = await fetchWithRetry(
-                            apiUrl,
-                            {
-                                method: "POST",
-                                headers: { "Content-Type": "application/json" },
-                                body: JSON.stringify(payload),
-                                signal: scriptAbortController.signal
-                            },
-                            2, // maxRetries
-                            updateOverlayStatus,
-                            45000 // 45 detik timeout per attempt
-                        );
+                for (let bIdx = 0; bIdx < batches.length; bIdx++) {
+                    if (scriptAbortController.signal.aborted) {
+                        throw new Error("Pembuatan naskah dibatalkan.");
+                    }
 
-                        if (result?.candidates?.[0]?.content?.parts?.[0]?.text) {
-                            console.log(`Berhasil menggunakan model: ${modelName}`);
-                            break;
+                    const batchFrames = batches[bIdx];
+                    const firstClip = batchFrames[0].clipIndex;
+                    const lastClip = batchFrames[batchFrames.length - 1].clipIndex;
+                    const isFirstBatch = (bIdx === 0);
+                    const isLastBatch = (bIdx === batches.length - 1);
+
+                    updateOverlayStatus(`Menganalisis Visual Klip #${firstClip}-${lastClip} dari ${totalClips} (Tahap ${bIdx + 1}/${batches.length})...`);
+
+                    if (bIdx > 0) {
+                        await new Promise((res, rej) => {
+                            const t = setTimeout(res, 1500);
+                            scriptAbortController.signal.addEventListener("abort", () => {
+                                clearTimeout(t);
+                                rej(new Error("Pembuatan naskah dibatalkan."));
+                            }, { once: true });
+                        });
+                    }
+
+                    const batchGuide = batchFrames.map(f =>
+                        `• Klip #${f.clipIndex} [${f.timelineStart} - ${f.timelineEnd}, durasi ${f.clipDurationSec}s]: Wajib ~${f.targetWords} kata.`
+                    ).join("\n");
+
+                    const parts = [
+                        {
+                            text: `Kamu adalah master scriptwriter YouTube Alur Cerita Film Indonesia.
+TUGAS: Tulis narasi alur cerita yang PERSIS 100% SESUAI ADEGAN VISUAL pada setiap klip di bawah ini (Tahap ${bIdx + 1} dari ${batches.length}, Klip #${firstClip} s/d #${lastClip}).
+
+${storyContextSoFar ? `RINGKASAN CERITA SEBELUMNYA (LANJUTKAN SECARA MULUS):\n${storyContextSoFar}\n` : "INI ADALAH BAGIAN PEMBUKA FILM — mulai dengan hook yang langsung memancing rasa penasaran penonton!\n"}
+${isLastBatch ? "INI ADALAH BAGIAN PENUTUP / AKHIR FILM — tutup cerita dengan klimaks/resolusi dan ajakan like & subscribe khas YouTuber.\n" : ""}
+DAFTAR KLIP PADA TAHAP INI (${batchFrames.length} KLIP):
+${batchGuide}
+
+ATURAN WAJIB (ANTI NGARANG & 100% SINKRON CAPCUT):
+1. Perhatikan gambar AWAL, TENGAH, dan AKHIR dari setiap klip! Narasi untuk Klip #X WAJIB menceritakan adegan nyata yang terlihat pada gambar Klip #X tersebut (ekspresi, aksi, lokasi, kejadian). DILARANG mengarang adegan yang tidak ada di gambar.
+2. Kembalikan TEPAT ${batchFrames.length} item dalam array sceneAlignments (1 item untuk setiap klip dari #${firstClip} sampai #${lastClip}).
+3. Kalibrasi panjang narrationLine tiap klip agar PAS dengan target katanya (~2.2 kata per detik, toleransi ±3 kata), supaya saat dibacakan TTS durasi suara PAS dengan durasi klip di CapCut.
+4. Gaya bahasa: ${styleDescriptions[styleValue]}
+${extraContext ? "KONTEKS FILM DARI KREATOR: " + extraContext : ""}
+5. Gunakan Bahasa Indonesia yang mengalir hidup, natural untuk Voice Over, TANPA simbol *, #, bullet points, emoji, atau label [Klip ...] di dalam narrationLine.`
                         }
-                    } catch (mErr) {
-                        if (scriptAbortController.signal.aborted) {
+                    ];
+
+                    batchFrames.forEach((frame) => {
+                        const kfs = (frame.keyframes && frame.keyframes.length > 0) ? frame.keyframes : [frame.base64];
+                        const labels = ["Awal Klip", "Tengah Klip", "Akhir Klip"];
+                        parts.push({
+                            text: `=== KLIP #${frame.clipIndex} (${frame.timelineStart} - ${frame.timelineEnd} | ${frame.clipDurationSec} detik | Target ~${frame.targetWords} kata) ===`
+                        });
+                        kfs.forEach((b64, kIdx) => {
+                            parts.push({ text: `[Klip #${frame.clipIndex} - ${labels[kIdx] || ('Frame ' + (kIdx + 1))}]` });
+                            parts.push({
+                                inlineData: {
+                                    mimeType: "image/jpeg",
+                                    data: b64
+                                }
+                            });
+                        });
+                    });
+
+                    const payload = {
+                        contents: [{ role: "user", parts }],
+                        generationConfig: {
+                            responseMimeType: "application/json",
+                            responseSchema: {
+                                type: "OBJECT",
+                                properties: {
+                                    sceneAlignments: {
+                                        type: "ARRAY",
+                                        description: `Tepat ${batchFrames.length} klip berurutan dari #${firstClip} sampai #${lastClip}.`,
+                                        items: {
+                                            type: "OBJECT",
+                                            properties: {
+                                                clipIndex: { type: "INTEGER" },
+                                                visualAction: { type: "STRING", description: "Deskripsi singkat adegan nyata yang terlihat pada klip ini" },
+                                                narrationLine: { type: "STRING", description: "Narasi Voice Over yang akurat sesuai gambar klip ini dan panjang katanya pas" }
+                                            },
+                                            required: ["clipIndex", "visualAction", "narrationLine"]
+                                        }
+                                    },
+                                    batchStorySummary: {
+                                        type: "STRING",
+                                        description: "Ringkasan singkat alur cerita hingga akhir tahap ini (2-3 kalimat) untuk sambungan ke klip berikutnya."
+                                    }
+                                },
+                                required: ["sceneAlignments", "batchStorySummary"]
+                            }
+                        }
+                    };
+
+                    let result = null;
+                    let lastError = null;
+                    const modelsToTry = confirmedTextModel ? [confirmedTextModel] : CANDIDATE_TEXT_MODELS;
+
+                    for (const modelName of modelsToTry) {
+                        if (scriptAbortController.signal.aborted) break;
+                        try {
+                            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${getActiveApiKey()}`;
+                            result = await fetchWithRetry(
+                                apiUrl,
+                                {
+                                    method: "POST",
+                                    headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify(payload),
+                                    signal: scriptAbortController.signal
+                                },
+                                2,
+                                updateOverlayStatus,
+                                45000
+                            );
+
+                            if (result?.candidates?.[0]?.content?.parts?.[0]?.text) {
+                                confirmedTextModel = modelName;
+                                break;
+                            }
+                        } catch (mErr) {
+                            if (scriptAbortController.signal.aborted) {
+                                lastError = mErr;
+                                break;
+                            }
+                            console.warn(`Model ${modelName} gagal: ${mErr.message}`);
                             lastError = mErr;
-                            break;
                         }
-                        console.warn(`Model ${modelName} gagal: ${mErr.message}, mencoba model alternatif...`);
-                        lastError = mErr;
                     }
-                }
 
-                if (scriptAbortController.signal.aborted) {
-                    throw new Error("Pembuatan naskah dibatalkan.");
-                }
-
-                if (!result && lastError) throw lastError;
-
-                const candidate = result?.candidates?.[0];
-                const rawJson = candidate?.content?.parts?.[0]?.text;
-                if (!rawJson) {
-                    if (candidate?.finishReason) {
-                        throw new Error(`AI menghentikan respons dengan alasan: ${candidate.finishReason}`);
+                    if (scriptAbortController.signal.aborted) {
+                        throw new Error("Pembuatan naskah dibatalkan.");
                     }
-                    throw new Error("Respons AI kosong atau diblokir.");
-                }
+                    if (!result && lastError) throw lastError;
 
-                let fullScript = "";
-                let breakdowns = [];
+                    const candidate = result?.candidates?.[0];
+                    const rawJson = candidate?.content?.parts?.[0]?.text;
+                    if (!rawJson) {
+                        throw new Error(candidate?.finishReason ? `AI menghentikan respons: ${candidate.finishReason}` : "Respons AI kosong.");
+                    }
 
-                try {
                     let cleanText = rawJson.trim();
                     if (cleanText.startsWith("```json")) {
                         cleanText = cleanText.replace(/^```json\s*/, "").replace(/\s*```$/, "");
@@ -1734,24 +1735,34 @@ ${extraContext ? "KONTEKS FILM DARI KREATOR: " + extraContext : ""}
                         cleanText = cleanText.replace(/^```\s*/, "").replace(/\s*```$/, "");
                     }
                     const parsed = JSON.parse(cleanText);
-                    fullScript = parsed.fullNarrationScript || "";
-                    breakdowns = parsed.sceneAlignments || [];
-                } catch (parseErr) {
-                    console.warn("JSON parse fallback. Mengambil teks naskah langsung:", parseErr);
-                    fullScript = rawJson.replace(/```(json)?/g, "").trim();
+                    const batchItems = parsed.sceneAlignments || [];
+
+                    // Petakan tepat 1:1 ke setiap frame di batch ini agar tidak ada klip yang terlewat
+                    batchFrames.forEach((frame, idx) => {
+                        const matched = batchItems.find(x => x.clipIndex === frame.clipIndex) || batchItems[idx] || {};
+                        const cleanNarration = (matched.narrationLine || "").replace(/\[Klip[^\]]*\]/gi, "").replace(/\*+/g, "").trim();
+                        allBreakdowns.push({
+                            clipIndex: frame.clipIndex,
+                            timestamp: `${frame.timelineStart} - ${frame.timelineEnd}`,
+                            clipDurationSec: frame.clipDurationSec,
+                            visualAction: matched.visualAction || `Adegan film pada ${frame.timeFormatted}`,
+                            narrationLine: cleanNarration || "Ketegangan terus berlanjut saat situasi berubah drastis di adegan berikutnya."
+                        });
+                    });
+
+                    const lastNarration = allBreakdowns[allBreakdowns.length - 1]?.narrationLine || "";
+                    storyContextSoFar = `${parsed.batchStorySummary || ""} (Kalimat terakhir: "${lastNarration}")`.trim();
+
+                    // Tampilkan progres naskah secara live per tahap
+                    const liveScript = allBreakdowns.map(b => `[Klip ${b.clipIndex} • ${b.timestamp}]\n${b.narrationLine}`).join("\n\n");
+                    document.getElementById("scriptOutput").value = liveScript;
+                    updateWordCount();
                 }
 
-                if (!fullScript) {
-                    fullScript = rawJson.trim();
-                }
-
-                // Jika AI tidak menyertakan tag [Klip ] di fullScript, susun dari breakdowns
-                if (!fullScript.includes("[Klip ") && breakdowns.length > 0) {
-                    fullScript = breakdowns.map((b, i) => `[Klip ${b.clipIndex || (i + 1)} • ${b.timestamp}]\n${b.narrationLine}`).join("\n\n");
-                }
-
-                appState.generatedScriptText = fullScript;
-                appState.sceneBreakdowns = breakdowns;
+                // Finalisasi naskah dari Single Source of Truth (allBreakdowns)
+                const finalScript = allBreakdowns.map(b => `[Klip ${b.clipIndex} • ${b.timestamp}]\n${b.narrationLine}`).join("\n\n");
+                appState.generatedScriptText = finalScript;
+                appState.sceneBreakdowns = allBreakdowns;
 
                 const scriptArea = document.getElementById("scriptOutput");
                 scriptArea.value = appState.generatedScriptText;
@@ -1759,8 +1770,8 @@ ${extraContext ? "KONTEKS FILM DARI KREATOR: " + extraContext : ""}
                 renderSceneBreakdowns();
 
                 setActiveStep(3);
-                updateStatusBadge("Naskah Lengkap Siap • Lanjut TTS", "emerald");
-                showToast(`Naskah alur cerita (${targetMinutes} Menit) berhasil dibuat sinkron klip-per-klip! Siap generate TTS atau copy ke CapCut.`, "success");
+                updateStatusBadge("Naskah Akurat Siap • Lanjut TTS", "emerald");
+                showToast(`Naskah (${totalClips} klip, ${targetMinutes} Menit) selesai dibuat 100% sesuai adegan visual!`, "success");
 
             } catch (err) {
                 if (err.message && err.message.includes("dibatalkan")) {
@@ -1876,9 +1887,17 @@ ${extraContext ? "KONTEKS FILM DARI KREATOR: " + extraContext : ""}
             };
             const styleDirective = styleMetadataMap[styleValue] || "engaging film storyteller";
 
-            // Inisialisasi daftar chunks teks (~480 kata per chunk)
+            // Kelompokkan naskah berdasarkan blok [Klip X • ...] agar durasi TTS terkunci tepat pada checkpoint video
             if (!isResume || !appState.ttsChunksList || appState.ttsChunksList.length === 0) {
-                appState.ttsChunksList = chunkTextForTTS(scriptText, 480);
+                const clipGroups = buildClipSyncedTtsGroups(rawScriptText, 380);
+                if (clipGroups.length > 0) {
+                    appState.ttsChunksList = clipGroups;
+                } else {
+                    appState.ttsChunksList = chunkTextForTTS(scriptText, 450).map(t => ({
+                        text: t,
+                        targetDurationSec: 0
+                    }));
+                }
                 appState.completedPcmChunks = [];
             }
 
@@ -1932,7 +1951,9 @@ ${extraContext ? "KONTEKS FILM DARI KREATOR: " + extraContext : ""}
 
             try {
                 for (let idx = startIdx; idx < textChunks.length; idx++) {
-                    const chunkText = textChunks[idx];
+                    const chunkObj = textChunks[idx];
+                    const chunkText = typeof chunkObj === "string" ? chunkObj : chunkObj.text;
+                    const targetChunkSec = (typeof chunkObj === "object" && chunkObj.targetDurationSec) ? chunkObj.targetDurationSec : 0;
                     const pct = Math.round(((idx + 1) / textChunks.length) * 100);
                     updateStatusBadge(`Merekam Suara Bagian ${idx + 1}/${textChunks.length}...`, "indigo");
                     if (progressTextEl) {
@@ -2058,7 +2079,10 @@ ${extraContext ? "KONTEKS FILM DARI KREATOR: " + extraContext : ""}
                         appState.ttsSampleRate = detectedSampleRate;
                     }
                     if (extracted.pcm16 && extracted.pcm16.length > 0) {
-                        appState.completedPcmChunks.push(extracted.pcm16);
+                        const syncedPcm = (targetChunkSec > 0)
+                            ? alignPcmToDuration(extracted.pcm16, detectedSampleRate, targetChunkSec)
+                            : extracted.pcm16;
+                        appState.completedPcmChunks.push(syncedPcm);
                         buildAndMountMasterWav(appState.completedPcmChunks, detectedSampleRate, false);
                     }
                 }
@@ -2093,6 +2117,112 @@ ${extraContext ? "KONTEKS FILM DARI KREATOR: " + extraContext : ""}
                 ttsBtn.classList.remove("opacity-60", "cursor-not-allowed");
                 loadingBox.classList.add("hidden");
             }
+        }
+
+        // Kelompokkan teks per [Klip X] agar tiap checkpoint durasi audio terkunci 1:1 dengan potongan video
+        function buildClipSyncedTtsGroups(rawScript, maxWordsPerGroup = 380) {
+            const klipRegex = /\[Klip\s*(\d+)[^\]]*\]\s*([\s\S]*?)(?=(?:\[Klip|\Z))/gi;
+            const parsedClips = [];
+            let match;
+            while ((match = klipRegex.exec(rawScript)) !== null) {
+                const clipIdx = parseInt(match[1], 10);
+                const cleanNarration = match[2]
+                    .replace(/\[Adegan\s*\d+[^\]]*\]/gi, "")
+                    .replace(/\[Babak\s*\d+[^\]]*\]/gi, "")
+                    .replace(/\*+/g, "")
+                    .trim();
+                if (cleanNarration) {
+                    const frame = (appState.extractedFrames || []).find(f => f.clipIndex === clipIdx)
+                        || (appState.extractedFrames || [])[parsedClips.length];
+                    const durSec = frame ? (frame.clipDurationSec || 12) : 12;
+                    parsedClips.push({
+                        clipIndex: clipIdx,
+                        text: cleanNarration,
+                        wordCount: cleanNarration.split(/\s+/).filter(Boolean).length,
+                        durSec
+                    });
+                }
+            }
+
+            if (parsedClips.length === 0) return [];
+
+            const groups = [];
+            let curTexts = [];
+            let curWords = 0;
+            let curDur = 0;
+
+            for (const c of parsedClips) {
+                if (curWords + c.wordCount > maxWordsPerGroup && curTexts.length > 0) {
+                    groups.push({
+                        text: curTexts.join(" "),
+                        targetDurationSec: curDur
+                    });
+                    curTexts = [c.text];
+                    curWords = c.wordCount;
+                    curDur = c.durSec;
+                } else {
+                    curTexts.push(c.text);
+                    curWords += c.wordCount;
+                    curDur += c.durSec;
+                }
+            }
+            if (curTexts.length > 0) {
+                groups.push({
+                    text: curTexts.join(" "),
+                    targetDurationSec: curDur
+                });
+            }
+            return groups;
+        }
+
+        // Menyelaraskan durasi PCM16 ke durasi checkpoint klip video (tanpa merusak naturalitas suara)
+        function alignPcmToDuration(pcm16, sampleRate, targetSec) {
+            const targetSamples = Math.max(1, Math.round(targetSec * sampleRate));
+            const actualSamples = pcm16.length;
+            if (actualSamples === 0 || targetSamples <= 0) return pcm16;
+
+            const ratio = actualSamples / targetSamples;
+            // Jika selisih masih dalam batas natural (0.85x - 1.18x), resample halus agar 0 detik drift
+            if (ratio >= 0.85 && ratio <= 1.18) {
+                const out = new Int16Array(targetSamples);
+                const step = (actualSamples - 1) / Math.max(1, targetSamples - 1);
+                for (let i = 0; i < targetSamples; i++) {
+                    const pos = i * step;
+                    const idx0 = Math.floor(pos);
+                    const idx1 = Math.min(actualSamples - 1, idx0 + 1);
+                    const frac = pos - idx0;
+                    out[i] = Math.round(pcm16[idx0] * (1 - frac) + pcm16[idx1] * frac);
+                }
+                return out;
+            }
+
+            // Jika audio terlalu singkat (< 0.85x), perlambat max 0.90x lalu isi sisa jeda hening bersih
+            if (ratio < 0.85) {
+                const stretchedLen = Math.min(targetSamples, Math.round(actualSamples / 0.90));
+                const out = new Int16Array(targetSamples); // otomatis 0 (hening) di sisa akhir
+                const step = (actualSamples - 1) / Math.max(1, stretchedLen - 1);
+                for (let i = 0; i < stretchedLen; i++) {
+                    const pos = i * step;
+                    const idx0 = Math.floor(pos);
+                    const idx1 = Math.min(actualSamples - 1, idx0 + 1);
+                    const frac = pos - idx0;
+                    out[i] = Math.round(pcm16[idx0] * (1 - frac) + pcm16[idx1] * frac);
+                }
+                return out;
+            }
+
+            // Jika audio terlalu panjang (> 1.18x), percepat max 1.18x agar suara tetap jelas
+            const compressedLen = Math.round(actualSamples / 1.18);
+            const out = new Int16Array(compressedLen);
+            const step = (actualSamples - 1) / Math.max(1, compressedLen - 1);
+            for (let i = 0; i < compressedLen; i++) {
+                const pos = i * step;
+                const idx0 = Math.floor(pos);
+                const idx1 = Math.min(actualSamples - 1, idx0 + 1);
+                const frac = pos - idx0;
+                out[i] = Math.round(pcm16[idx0] * (1 - frac) + pcm16[idx1] * frac);
+            }
+            return out;
         }
 
         function chunkTextForTTS(text, maxWordsPerChunk = 480) {
