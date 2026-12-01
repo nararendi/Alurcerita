@@ -1289,7 +1289,7 @@
             });
         }
 
-        // Hitung rencana pembagian klip (melewati pembukaan/logo & credit akhir, khusus 3 menit memakai Hook Awal/Tengah/Akhir)
+        // Hitung rencana pembagian klip beruntun kronologis (melewati pembukaan/logo & credit akhir)
         function getDurationClipPlan(filmDuration) {
             const targetMinutes = parseInt(document.getElementById("targetDurationSelect")?.value) || 20;
             let targetTotalSeconds = targetMinutes * 60;
@@ -1297,8 +1297,8 @@
             let clipDurationSec = 30;
 
             if (targetMinutes <= 3) {
-                numScenes = 15;
-                clipDurationSec = 12; // 15 klip (5 Hook Awal + 5 Hook Tengah + 5 Hook Akhir) x 12s = 180s (03:00)
+                numScenes = 24;
+                clipDurationSec = 7.5; // 24 klip beruntun x 7.5s = 180s (03:00) agar alur tidak loncat-loncat
             } else if (targetMinutes <= 10) {
                 numScenes = 30;
                 clipDurationSec = 20; // 30 klip x 20s = 600s (10:00)
@@ -1313,38 +1313,25 @@
             const safeDur = filmDuration && filmDuration > 0 ? filmDuration : targetTotalSeconds;
             if (filmDuration && filmDuration > 0 && filmDuration < targetTotalSeconds) {
                 targetTotalSeconds = Math.max(15, filmDuration * 0.90);
-                clipDurationSec = Math.max(4, Math.floor(targetTotalSeconds / numScenes));
+                clipDurationSec = Math.max(4, Math.floor((targetTotalSeconds / numScenes) * 10) / 10);
             }
 
-            // Lewati bagian pembukaan/logo studio di awal & credit title di akhir film
-            const introSkipSec = safeDur > 300 ? Math.min(180, Math.max(25, safeDur * 0.06)) : Math.max(3, safeDur * 0.06);
-            const outroEndSec = Math.max(introSkipSec + clipDurationSec + 2, safeDur * 0.92 - clipDurationSec);
+            // Lewati bagian pembukaan/logo studio di awal (~4.5%) & credit title di akhir film (~91%)
+            const introSkipSec = safeDur > 300 ? Math.min(180, Math.max(25, safeDur * 0.045)) : Math.max(3, safeDur * 0.04);
+            const outroEndSec = Math.max(introSkipSec + clipDurationSec + 2, safeDur * 0.91 - clipDurationSec);
 
             const timestamps = [];
             const hookZones = [];
 
-            if (targetMinutes <= 3) {
-                // Khusus Short 3 Menit: 3 Zona Hook (5 Hook Awal, 5 Hook Tengah, 5 Hook Akhir) tanpa pembukaan & credit
-                const zones = [
-                    { name: "Hook Awal", startPct: 0.08, endPct: 0.25, count: 5 },
-                    { name: "Hook Tengah", startPct: 0.42, endPct: 0.60, count: 5 },
-                    { name: "Hook Akhir", startPct: 0.74, endPct: 0.89, count: 5 }
-                ];
-                zones.forEach(z => {
-                    const zStart = Math.max(introSkipSec, safeDur * z.startPct);
-                    const zEnd = Math.min(outroEndSec, Math.max(zStart + 2, safeDur * z.endPct));
-                    const step = z.count > 1 ? (zEnd - zStart) / (z.count - 1) : 0;
-                    for (let k = 0; k < z.count; k++) {
-                        timestamps.push(Math.min(outroEndSec, zStart + k * step));
-                        hookZones.push(z.name);
-                    }
-                });
-            } else {
-                const span = Math.max(1, outroEndSec - introSkipSec);
-                const interval = span / Math.max(1, numScenes - 1);
-                for (let idx = 0; idx < numScenes; idx++) {
-                    const t = Math.min(outroEndSec, introSkipSec + idx * interval);
-                    timestamps.push(t);
+            // Sebar klip secara BERUNTUN & KRONOLOGIS merata sepanjang cerita (tanpa lompat celah kosong)
+            const span = Math.max(1, outroEndSec - introSkipSec);
+            const interval = span / Math.max(1, numScenes - 1);
+            for (let idx = 0; idx < numScenes; idx++) {
+                const t = Math.min(outroEndSec, introSkipSec + idx * interval);
+                timestamps.push(t);
+                if (targetMinutes <= 3) {
+                    hookZones.push(idx < 8 ? "Hook Awal" : (idx < 16 ? "Hook Tengah" : "Hook Akhir"));
+                } else {
                     hookZones.push(idx < numScenes * 0.33 ? "Pembuka Cerita" : (idx < numScenes * 0.67 ? "Konflik Tengah" : "Klimaks Akhir"));
                 }
             }
@@ -1352,7 +1339,7 @@
             return { targetMinutes, targetTotalSeconds, numScenes, clipDurationSec, timestamps, hookZones, introSkipSec, outroEndSec };
         }
 
-        // Pemindai visual cepat khusus Short 3 Menit untuk memilih momen aksi/kontras paling menarik di Hook Awal, Hook Tengah, & Hook Akhir
+        // Anti-Fade Micro-Nudge: menjaga urutan tetap beruntun kronologis sambil menghindari frame layar hitam/fade transisi
         async function resolveHookZonePlan(video, filmDuration, progressLabel = null) {
             const plan = getDurationClipPlan(filmDuration);
             if (plan.targetMinutes > 3 || filmDuration < 45) {
@@ -1365,26 +1352,14 @@
                 scanCanvas.height = 27;
                 const scanCtx = scanCanvas.getContext("2d", { willReadFrequently: true });
 
-                const safeStartFloor = Math.min(180, Math.max(25, filmDuration * 0.06));
-                const safeEndCeil = Math.max(safeStartFloor + plan.clipDurationSec + 2, filmDuration * 0.90 - plan.clipDurationSec);
-
-                const zones = [
-                    { name: "Hook Awal", startPct: 0.08, endPct: 0.25, count: 5, candidates: 8 },
-                    { name: "Hook Tengah", startPct: 0.42, endPct: 0.60, count: 5, candidates: 8 },
-                    { name: "Hook Akhir", startPct: 0.74, endPct: 0.89, count: 5, candidates: 8 }
-                ];
-
-                const pickedTimestamps = [];
-                const pickedZones = [];
-
-                const sampleLumaContrast = async (t) => {
-                    await seekVideo(video, t, 2500);
+                const getFrameClarity = async (t) => {
+                    await seekVideo(video, t, 2000);
                     scanCtx.drawImage(video, 0, 0, 48, 27);
-                    const d1 = scanCtx.getImageData(0, 0, 48, 27).data;
+                    const d = scanCtx.getImageData(0, 0, 48, 27).data;
                     let sum = 0;
                     const luma = new Float32Array(48 * 27);
-                    for (let p = 0, i = 0; p < d1.length; p += 4, i++) {
-                        const l = 0.299 * d1[p] + 0.587 * d1[p + 1] + 0.114 * d1[p + 2];
+                    for (let p = 0, i = 0; p < d.length; p += 4, i++) {
+                        const l = 0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2];
                         luma[i] = l;
                         sum += l;
                     }
@@ -1392,56 +1367,38 @@
                     let varSum = 0;
                     for (let i = 0; i < luma.length; i++) varSum += (luma[i] - mean) * (luma[i] - mean);
                     const contrast = Math.sqrt(varSum / luma.length);
-
-                    // Bandingkan dengan frame +1.8s untuk ukur pergerakan aksi adegan
-                    const t2 = Math.min(filmDuration - 0.5, t + 1.8);
-                    await seekVideo(video, t2, 2500);
-                    scanCtx.drawImage(video, 0, 0, 48, 27);
-                    const d2 = scanCtx.getImageData(0, 0, 48, 27).data;
-                    let motion = 0;
-                    for (let p = 0, i = 0; p < d2.length; p += 4, i++) {
-                        const l2 = 0.299 * d2[p] + 0.587 * d2[p + 1] + 0.114 * d2[p + 2];
-                        motion += Math.abs(l2 - luma[i]);
-                    }
-                    motion /= luma.length;
-
-                    // Penalti jika layar gelap/fade hitam (biasanya intro/credit)
-                    const darkPenalty = (mean < 22 || mean > 235) ? 0.25 : 1.0;
-                    return (motion * 2.0 + contrast * 0.8) * darkPenalty;
+                    return { mean, contrast };
                 };
 
-                for (const z of zones) {
+                const adjustedTimestamps = [];
+                const total = plan.timestamps.length;
+                for (let idx = 0; idx < total; idx++) {
                     if (progressLabel) {
-                        progressLabel.textContent = `Mencari momen terbaik di ${z.name} (melewati pembukaan/credit)...`;
+                        progressLabel.textContent = `Menyelaraskan titik potong beruntun (${idx + 1}/${total})...`;
                     }
-                    const zStart = Math.max(safeStartFloor, filmDuration * z.startPct);
-                    const zEnd = Math.min(safeEndCeil, Math.max(zStart + 3, filmDuration * z.endPct));
-                    const step = (zEnd - zStart) / Math.max(1, z.candidates - 1);
+                    const baseT = plan.timestamps[idx];
+                    const nextLimit = idx < total - 1 ? plan.timestamps[idx + 1] - plan.clipDurationSec * 0.5 : plan.outroEndSec;
+                    let chosenT = baseT;
 
-                    const scored = [];
-                    for (let c = 0; c < z.candidates; c++) {
-                        const t = Math.min(safeEndCeil, zStart + c * step);
-                        const score = await sampleLumaContrast(t);
-                        scored.push({ t, score });
+                    // Cek apakah titik tepat di frame hitam/fade; jika ya, geser halus +2.5s atau +5s agar tetap kronologis
+                    const c0 = await getFrameClarity(baseT);
+                    if (c0.mean < 24 || c0.contrast < 12) {
+                        const cand1 = Math.min(nextLimit, baseT + 2.5);
+                        const c1 = await getFrameClarity(cand1);
+                        if (c1.mean >= 24 && c1.contrast >= 12) {
+                            chosenT = cand1;
+                        } else {
+                            const cand2 = Math.min(nextLimit, baseT + 5.0);
+                            const c2 = await getFrameClarity(cand2);
+                            if (c2.contrast > c0.contrast) chosenT = cand2;
+                        }
                     }
-
-                    // Ambil 5 skor tertinggi lalu urutkan kembali secara kronologis
-                    const top = scored
-                        .sort((a, b) => b.score - a.score)
-                        .slice(0, z.count)
-                        .sort((a, b) => a.t - b.t);
-
-                    top.forEach(item => {
-                        pickedTimestamps.push(item.t);
-                        pickedZones.push(z.name);
-                    });
+                    adjustedTimestamps.push(chosenT);
                 }
 
-                if (pickedTimestamps.length === plan.numScenes) {
-                    return { ...plan, timestamps: pickedTimestamps, hookZones: pickedZones };
-                }
+                return { ...plan, timestamps: adjustedTimestamps };
             } catch (e) {
-                console.warn("Hook zone scan fallback ke pembagian zona standar:", e);
+                console.warn("Anti-fade nudge fallback ke jadwal beruntun standar:", e);
             }
             return plan;
         }
@@ -1499,7 +1456,7 @@
             } else if (val >= 10) {
                 desc.innerHTML = `<i class="fa-solid fa-circle-info text-indigo-400 mt-0.5"></i> <span>Target <strong>~10 Menit</strong>: Mencakup <strong>30 klip</strong> (@20 detik) sepanjang alur film dan naskah narasi ~1.250 kata.</span>`;
             } else {
-                desc.innerHTML = `<i class="fa-solid fa-circle-info text-emerald-400 mt-0.5"></i> <span>Target <strong>~3 Menit (Short)</strong>: Mencakup <strong>15 klip</strong> (@12 detik) khusus <strong>Hook Awal + Hook Tengah + Hook Akhir</strong> (otomatis melewati pembukaan/logo & credit).</span>`;
+                desc.innerHTML = `<i class="fa-solid fa-circle-info text-emerald-400 mt-0.5"></i> <span>Target <strong>~3 Menit (Short)</strong>: Mencakup <strong>24 klip beruntun</strong> (@7.5 detik) mengalir mulus dari <strong>Hook Awal → Tengah → Akhir</strong> tanpa pembukaan/credit.</span>`;
             }
         }
 
@@ -2376,14 +2333,15 @@ ${isLastBatch ? "INI ADALAH BAGIAN PENUTUP / AKHIR FILM — tutup cerita dengan 
 DAFTAR KLIP PADA TAHAP INI (${batchFrames.length} KLIP):
 ${batchGuide}
 
-ATURAN WAJIB (ANTI NGARANG & 100% SINKRON CAPCUT):
+ATURAN WAJIB (BERUNTUN, ANTI LONCAT-LONCAT & 100% SINKRON CAPCUT):
 1. Perhatikan gambar AWAL dan AKHIR dari setiap klip! Narasi untuk Klip #X WAJIB menceritakan adegan nyata yang terlihat pada gambar Klip #X tersebut (ekspresi, aksi, lokasi, kejadian). DILARANG mengarang adegan yang tidak ada di gambar.
-2. Kembalikan JSON valid dengan field "sceneAlignments" berisi TEPAT ${batchFrames.length} item (dari clipIndex ${firstClip} sampai ${lastClip}) dan "batchStorySummary" (ringkasan 2 kalimat).
-3. Setiap item wajib memiliki: clipIndex (angka), visualAction (string), narrationLine (string).
-4. Kalibrasi panjang narrationLine tiap klip agar PAS dengan target katanya (~2.2 kata per detik, toleransi ±3 kata).
-5. Gaya bahasa: ${styleDescriptions[styleValue]}
+2. SETIAP KLIP HARUS MENYAMBUNG BERUNTUN! Wajib gunakan kata/frasa transisi alur yang menyambungkan klip sebelumnya ke klip berikutnya ("Setelah kejadian itu...", "Tak lama kemudian...", "Melihat hal tersebut...", "Akibatnya...", "Hingga akhirnya...") supaya penonton merasakan SATU alur cerita utuh tanpa terasa loncat-loncat.
+3. Kembalikan JSON valid dengan field "sceneAlignments" berisi TEPAT ${batchFrames.length} item (dari clipIndex ${firstClip} sampai ${lastClip}) dan "batchStorySummary" (ringkasan 2 kalimat).
+4. Setiap item wajib memiliki: clipIndex (angka), visualAction (string), narrationLine (string).
+5. Kalibrasi panjang narrationLine tiap klip agar PAS dengan target katanya (~2.2 kata per detik, toleransi ±3 kata).
+6. Gaya bahasa: ${styleDescriptions[styleValue]}
 ${extraContext ? "KONTEKS FILM DARI KREATOR: " + extraContext : ""}
-6. Bahasa Indonesia yang mengalir hidup, natural untuk Voice Over, TANPA simbol *, #, bullet points, emoji, atau label [Klip ...] di dalam narrationLine.`
+7. Bahasa Indonesia yang mengalir hidup, natural untuk Voice Over, TANPA simbol *, #, bullet points, emoji, atau label [Klip ...] di dalam narrationLine.`
                         }
                     ];
 
