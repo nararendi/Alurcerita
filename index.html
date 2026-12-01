@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CineRecap AI — Studio Alur Cerita Film Anti-Copyright</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@300;400;500;600;700;800&family=Oswald:wght@600;700&display=swap" rel="stylesheet">
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <!-- MP4 Muxer for high-performance in-browser MP4 export -->
     <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5/build/mp4-muxer.js"></script>
@@ -266,6 +266,79 @@
                                 </label>
                             </div>
 
+                            <!-- Template Video Recap (Frame Hitam 9:16 Teks Atas & Bawah Manual) -->
+                            <div class="mt-3.5 pt-3.5 border-t border-zinc-800/80 space-y-3">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-bold text-zinc-200 flex items-center gap-1.5">
+                                        <i class="fa-solid fa-clapperboard text-amber-400"></i> Template Video & Teks Manual
+                                    </span>
+                                    <span id="ratioBadgeLabel" class="text-[10px] font-mono text-cyan-300 bg-cyan-500/10 px-2 py-0.5 rounded border border-cyan-500/20">9:16 TikTok / Shorts</span>
+                                </div>
+
+                                <div class="grid grid-cols-2 gap-2">
+                                    <button type="button" id="layoutBtn916" onclick="selectOutputLayout('9:16')" class="p-2.5 rounded-xl border-2 border-cyan-500 bg-cyan-500/15 text-left transition">
+                                        <div class="text-xs font-bold text-white flex items-center gap-1.5">
+                                            <i class="fa-brands fa-tiktok text-cyan-400"></i> Template 9:16
+                                        </div>
+                                        <div class="text-[10px] text-zinc-300 mt-0.5">Frame Hitam + Teks Atas & Bawah</div>
+                                    </button>
+                                    <button type="button" id="layoutBtn169" onclick="selectOutputLayout('16:9')" class="p-2.5 rounded-xl border border-zinc-800 bg-zinc-900/80 hover:border-zinc-700 text-left transition">
+                                        <div class="text-xs font-bold text-zinc-200 flex items-center gap-1.5">
+                                            <i class="fa-brands fa-youtube text-rose-400"></i> YouTube 16:9
+                                        </div>
+                                        <div class="text-[10px] text-zinc-400 mt-0.5">Layar Penuh Landscape</div>
+                                    </button>
+                                </div>
+
+                                <!-- Input Manual Teks Atas & Bawah -->
+                                <div id="manualTemplateTextBox" class="p-3 rounded-xl bg-zinc-900/90 border border-zinc-800 space-y-2.5">
+                                    <label class="flex items-center justify-between cursor-pointer text-xs text-zinc-200 pb-1 border-b border-zinc-800/80">
+                                        <span class="font-semibold flex items-center gap-1.5">
+                                            <i class="fa-solid fa-font text-amber-400"></i> Tampilkan Teks Atas & Bawah
+                                        </span>
+                                        <input type="checkbox" id="optTemplateText" checked onchange="updateTemplatePreview()" class="accent-amber-500 w-4 h-4 rounded">
+                                    </label>
+
+                                    <div>
+                                        <label for="tplTopTextInput" class="block text-[11px] font-semibold text-zinc-300 mb-1">
+                                            Teks Atas (Headline / Hook Cerita):
+                                        </label>
+                                        <textarea id="tplTopTextInput" rows="2" oninput="updateTemplatePreview()" placeholder="Cth: FATAL !! TENTARA BARU&#10;LECEHKAN ANAK JENDRAL" class="w-full bg-studio-950 border border-zinc-700 focus:border-amber-500 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-zinc-500 outline-none transition resize-none"></textarea>
+                                    </div>
+
+                                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                                        <div class="sm:col-span-4">
+                                            <label for="tplBottomSubInput" class="block text-[11px] font-semibold text-zinc-400 mb-1">
+                                                Label Kecil Bawah:
+                                            </label>
+                                            <input type="text" id="tplBottomSubInput" oninput="updateTemplatePreview()" placeholder="Cth: JUDUL FILM" class="w-full bg-studio-950 border border-zinc-700 focus:border-amber-500 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-zinc-500 outline-none transition">
+                                        </div>
+                                        <div class="sm:col-span-8">
+                                            <label for="tplBottomMainInput" class="block text-[11px] font-semibold text-zinc-300 mb-1">
+                                                Teks Bawah Utama (Judul Film):
+                                            </label>
+                                            <input type="text" id="tplBottomMainInput" oninput="updateTemplatePreview()" placeholder="Cth: THE CREATOR" class="w-full bg-studio-950 border border-zinc-700 focus:border-amber-500 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-zinc-500 outline-none transition">
+                                        </div>
+                                    </div>
+
+                                    <label class="flex items-center justify-between cursor-pointer text-[11px] text-zinc-400 pt-1">
+                                        <span>Perbesar Video Tengah (Fill Kotak ala TikTok)</span>
+                                        <input type="checkbox" id="optCenterCrop" checked onchange="updateTemplatePreview()" class="accent-cyan-500 w-3.5 h-3.5 rounded">
+                                    </label>
+
+                                    <!-- Live Preview Canvas Template -->
+                                    <div class="pt-2 border-t border-zinc-800/80">
+                                        <div class="flex items-center justify-between mb-1.5">
+                                            <span class="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Preview Tampilan Template (Live)</span>
+                                            <button type="button" onclick="updateTemplatePreview()" class="text-[10px] text-cyan-400 hover:text-cyan-300 underline">Refresh Frame</button>
+                                        </div>
+                                        <div class="flex justify-center bg-zinc-950 rounded-xl p-2 border border-zinc-800">
+                                            <canvas id="tplPreviewCanvas" width="216" height="384" class="rounded-lg shadow-lg max-h-[300px] w-auto border border-zinc-800"></canvas>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
                             <!-- Tombol Proses Video: Ekstrak Cepat (~15 Detik) vs Render MP4 Penuh -->
                             <div class="mt-4 flex flex-col gap-2">
                                 <button id="fastExtractBtn" onclick="startFastSceneExtract()" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold text-sm shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2 transition active:scale-[0.99]">
@@ -294,15 +367,18 @@
                                 </button>
                             </div>
 
-                            <!-- Hasil Download Video Anti-Copyright -->
-                            <div id="processedVideoResult" class="hidden mt-4 pt-3 border-t border-zinc-800 flex flex-col gap-2">
+                            <!-- Hasil Download & Preview Video Jadi -->
+                            <div id="processedVideoResult" class="hidden mt-4 pt-3 border-t border-zinc-800 flex flex-col gap-3">
                                 <div class="flex items-center justify-between text-xs text-emerald-400 font-medium">
-                                    <span><i class="fa-solid fa-circle-check mr-1"></i> Video Anti-Copyright Siap!</span>
+                                    <span><i class="fa-solid fa-circle-check mr-1"></i> Video Anti-Copyright & Template Siap!</span>
                                     <span id="clipSummaryBadge" class="text-zinc-400"></span>
                                 </div>
-                                <a id="downloadProcessedVideoBtn" download="alur-cerita-anticopyright.mp4" class="w-full py-2.5 px-3 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 font-semibold text-xs flex items-center justify-center gap-2 transition cursor-pointer">
-                                    <i class="fa-solid fa-file-video text-sm"></i>
-                                    <span>Download Video Hasil Potongan (MP4 Siap CapCut)</span>
+                                <div class="rounded-xl overflow-hidden bg-black border border-zinc-800 shadow-lg">
+                                    <video id="processedVideoPreview" controls playsinline class="w-full max-h-[380px] object-contain mx-auto bg-black"></video>
+                                </div>
+                                <a id="downloadProcessedVideoBtn" download="alur-cerita-anticopyright.mp4" class="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs flex items-center justify-center gap-2 transition cursor-pointer shadow-lg shadow-emerald-600/20">
+                                    <i class="fa-solid fa-download text-sm"></i>
+                                    <span>Download Video Hasil Jadi (MP4)</span>
                                 </a>
                             </div>
                         </div>
@@ -560,6 +636,7 @@
             extractedFrames: [],
             processedVideoUrl: null,
             processedVideoDuration: 0,
+            outputLayout: "9:16",
             generatedScriptText: "",
             sceneBreakdowns: [],
             scriptBatchBreakdowns: [],
@@ -724,6 +801,7 @@
         window.addEventListener("DOMContentLoaded", () => {
             updateApiKeyBadge();
             loadServerlessConfigIfAvailable();
+            updateTemplatePreview();
         });
 
         dropZone.addEventListener("dragover", (e) => {
@@ -761,6 +839,12 @@
 
             const sourceVideo = document.getElementById("sourceVideo");
             sourceVideo.src = appState.videoUrl;
+            sourceVideo.onloadeddata = () => {
+                updateTemplatePreview();
+            };
+            sourceVideo.onseeked = () => {
+                updateTemplatePreview();
+            };
 
             sourceVideo.onloadedmetadata = () => {
                 appState.duration = sourceVideo.duration;
@@ -804,6 +888,7 @@
                 extractedFrames: [],
                 processedVideoUrl: null,
                 processedVideoDuration: 0,
+                outputLayout: appState.outputLayout || "9:16",
                 generatedScriptText: "",
                 sceneBreakdowns: [],
                 scriptBatchBreakdowns: [],
@@ -822,6 +907,11 @@
             document.getElementById("resetBtn").classList.add("hidden");
             document.getElementById("framesPreviewPanel").classList.add("hidden");
             document.getElementById("processedVideoResult").classList.add("hidden");
+            const previewEl = document.getElementById("processedVideoPreview");
+            if (previewEl) {
+                previewEl.removeAttribute("src");
+                previewEl.load();
+            }
             document.getElementById("videoProgressWrap").classList.add("hidden");
             document.getElementById("sceneBreakdownBox").classList.add("hidden");
             const sErrBox = document.getElementById("scriptErrorBox");
@@ -838,6 +928,253 @@
             updateWordCount();
             setActiveStep(1);
             updateStatusBadge("Menunggu Video MP4", "zinc");
+        }
+
+        // ==========================================
+        // ENGINE TEMPLATE VIDEO & LIVE PREVIEW (9:16 TIKTOK/SHORTS & 16:9 YOUTUBE)
+        // ==========================================
+        function selectOutputLayout(ratio) {
+            appState.outputLayout = ratio;
+            const btn916 = document.getElementById("layoutBtn916");
+            const btn169 = document.getElementById("layoutBtn169");
+            const badge = document.getElementById("ratioBadgeLabel");
+
+            if (ratio === "9:16") {
+                if (btn916) btn916.className = "p-2.5 rounded-xl border-2 border-cyan-500 bg-cyan-500/15 text-left transition";
+                if (btn169) btn169.className = "p-2.5 rounded-xl border border-zinc-800 bg-zinc-900/80 hover:border-zinc-700 text-left transition";
+                if (badge) badge.textContent = "9:16 TikTok / Shorts";
+            } else {
+                if (btn169) btn169.className = "p-2.5 rounded-xl border-2 border-indigo-500 bg-indigo-500/15 text-left transition";
+                if (btn916) btn916.className = "p-2.5 rounded-xl border border-zinc-800 bg-zinc-900/80 hover:border-zinc-700 text-left transition";
+                if (badge) badge.textContent = "16:9 YouTube Landscape";
+            }
+            updateTemplatePreview();
+        }
+
+        function drawWrappedTemplateLines(ctx, rawText, centerX, centerY, maxWidth, lineHeight, maxLines = 3) {
+            const explicitLines = String(rawText || "").split(/\n+/);
+            const wrapped = [];
+
+            for (const rawLine of explicitLines) {
+                const words = rawLine.trim().split(/\s+/).filter(Boolean);
+                let current = "";
+                for (const word of words) {
+                    const test = current ? `${current} ${word}` : word;
+                    if (ctx.measureText(test).width > maxWidth && current) {
+                        wrapped.push(current);
+                        current = word;
+                        if (wrapped.length >= maxLines) break;
+                    } else {
+                        current = test;
+                    }
+                }
+                if (current && wrapped.length < maxLines) {
+                    wrapped.push(current);
+                }
+                if (wrapped.length >= maxLines) break;
+            }
+
+            const totalH = wrapped.length * lineHeight;
+            let y = centerY - (totalH / 2) + (lineHeight * 0.78);
+            for (const line of wrapped) {
+                ctx.fillText(line, centerX, y);
+                y += lineHeight;
+            }
+            return wrapped.length;
+        }
+
+        function drawRecapTemplateFrame(ctx, vid, targetW, targetH, opts = {}) {
+            const {
+                layout = "9:16",
+                showText = true,
+                topText = "",
+                bottomSubText = "",
+                bottomMainText = "",
+                optColorFilter = true,
+                zoomFactor = 1.0,
+                centerCrop = true
+            } = opts;
+
+            const isPortrait = layout === "9:16";
+            const scale = targetW / (isPortrait ? 486 : 640);
+            const hasVid = Boolean(vid && vid.readyState >= 2 && vid.videoWidth > 0);
+            const vidAspect = hasVid ? (vid.videoWidth / vid.videoHeight) : (16 / 9);
+
+            ctx.save();
+            ctx.clearRect(0, 0, targetW, targetH);
+
+            // Background hitam pekat ala template TikTok/Shorts movie recap
+            ctx.fillStyle = "#000000";
+            ctx.fillRect(0, 0, targetW, targetH);
+
+            let fgY = 0;
+            let fgH = targetH;
+
+            if (isPortrait) {
+                // Area video tengah (~58% tinggi canvas agar wajah karakter besar & proporsional)
+                fgH = centerCrop
+                    ? Math.round(targetH * 0.58)
+                    : Math.min(Math.round(targetH * 0.58), Math.round(targetW / vidAspect));
+                fgY = Math.round((targetH - fgH) / 2);
+
+                ctx.save();
+                ctx.beginPath();
+                ctx.rect(0, fgY, targetW, fgH);
+                ctx.clip();
+
+                if (optColorFilter) {
+                    ctx.filter = "contrast(1.08) saturate(1.12) brightness(1.02)";
+                }
+
+                if (hasVid) {
+                    if (centerCrop) {
+                        // Object-cover: isi penuh area tengah tanpa distorsi
+                        const coverScale = Math.max(targetW / vid.videoWidth, fgH / vid.videoHeight) * zoomFactor;
+                        const drawW = vid.videoWidth * coverScale;
+                        const drawH = vid.videoHeight * coverScale;
+                        ctx.drawImage(vid, (targetW - drawW) / 2, fgY + (fgH - drawH) / 2, drawW, drawH);
+                    } else {
+                        const drawW = targetW * zoomFactor;
+                        const drawH = fgH * zoomFactor;
+                        ctx.drawImage(vid, (targetW - drawW) / 2, fgY + (fgH - drawH) / 2, drawW, drawH);
+                    }
+                } else {
+                    const grad = ctx.createLinearGradient(0, fgY, targetW, fgY + fgH);
+                    grad.addColorStop(0, "#18181b");
+                    grad.addColorStop(1, "#27272a");
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(0, fgY, targetW, fgH);
+                    ctx.filter = "none";
+                    ctx.fillStyle = "#71717a";
+                    ctx.font = `600 ${Math.round(14 * scale)}px Inter, sans-serif`;
+                    ctx.textAlign = "center";
+                    ctx.fillText("Preview Video Film Di Sini", targetW / 2, fgY + fgH / 2);
+                }
+                ctx.restore();
+            } else {
+                // 16:9 Landscape YouTube
+                ctx.save();
+                if (optColorFilter) {
+                    ctx.filter = "contrast(1.08) saturate(1.12) brightness(1.02)";
+                }
+                if (hasVid) {
+                    const drawW = targetW * zoomFactor;
+                    const drawH = targetH * zoomFactor;
+                    ctx.drawImage(vid, (targetW - drawW) / 2, (targetH - drawH) / 2, drawW, drawH);
+                } else {
+                    ctx.fillStyle = "#18181b";
+                    ctx.fillRect(0, 0, targetW, targetH);
+                }
+                ctx.restore();
+            }
+
+            // Gambar Teks Atas & Teks Bawah Manual
+            ctx.filter = "none";
+            if (showText) {
+                const topClean = (topText || "").trim();
+                const subClean = (bottomSubText || "").trim();
+                const mainClean = (bottomMainText || "").trim();
+
+                if (isPortrait) {
+                    // TEKS ATAS (Bold Condensed White All-Caps di area hitam atas)
+                    if (topClean) {
+                        const topCenterY = Math.round(fgY * 0.53);
+                        const fontSize = Math.round((topClean.length > 42 ? 26 : 31) * scale);
+                        const lineH = Math.round(fontSize * 1.15);
+                        ctx.fillStyle = "#ffffff";
+                        ctx.font = `700 ${fontSize}px 'Oswald', 'Anton', Impact, 'Arial Narrow', sans-serif`;
+                        ctx.textAlign = "center";
+                        drawWrappedTemplateLines(ctx, topClean.toUpperCase(), targetW / 2, topCenterY, targetW - Math.round(36 * scale), lineH, 3);
+                    }
+
+                    // TEKS BAWAH (Label Kecil + Judul Film Bold di area hitam bawah)
+                    const bottomStart = fgY + fgH;
+                    const bottomHeight = targetH - bottomStart;
+                    if (subClean || mainClean) {
+                        ctx.textAlign = "center";
+                        if (subClean && mainClean) {
+                            ctx.fillStyle = "#e4e4e7";
+                            ctx.font = `700 ${Math.round(13 * scale)}px Inter, sans-serif`;
+                            ctx.fillText(subClean.toUpperCase(), targetW / 2, bottomStart + Math.round(bottomHeight * 0.34));
+
+                            const mainFontSize = Math.round((mainClean.length > 26 ? 21 : 25) * scale);
+                            ctx.fillStyle = "#ffffff";
+                            ctx.font = `700 ${mainFontSize}px 'Oswald', 'Anton', Impact, sans-serif`;
+                            drawWrappedTemplateLines(ctx, mainClean, targetW / 2, bottomStart + Math.round(bottomHeight * 0.62), targetW - Math.round(40 * scale), Math.round(mainFontSize * 1.15), 2);
+                        } else if (mainClean) {
+                            const mainFontSize = Math.round((mainClean.length > 26 ? 22 : 26) * scale);
+                            ctx.fillStyle = "#ffffff";
+                            ctx.font = `700 ${mainFontSize}px 'Oswald', 'Anton', Impact, sans-serif`;
+                            drawWrappedTemplateLines(ctx, mainClean, targetW / 2, bottomStart + Math.round(bottomHeight * 0.48), targetW - Math.round(40 * scale), Math.round(mainFontSize * 1.15), 2);
+                        } else {
+                            ctx.fillStyle = "#e4e4e7";
+                            ctx.font = `700 ${Math.round(15 * scale)}px Inter, sans-serif`;
+                            ctx.fillText(subClean.toUpperCase(), targetW / 2, bottomStart + Math.round(bottomHeight * 0.48));
+                        }
+                    }
+                } else {
+                    // Overlay bersih untuk 16:9 YouTube jika Teks Atas/Bawah dicentang
+                    if (topClean) {
+                        const gradTop = ctx.createLinearGradient(0, 0, 0, Math.round(58 * scale));
+                        gradTop.addColorStop(0, "rgba(0,0,0,0.85)");
+                        gradTop.addColorStop(1, "rgba(0,0,0,0)");
+                        ctx.fillStyle = gradTop;
+                        ctx.fillRect(0, 0, targetW, Math.round(58 * scale));
+
+                        ctx.fillStyle = "#ffffff";
+                        ctx.font = `700 ${Math.round(20 * scale)}px 'Oswald', 'Anton', Impact, sans-serif`;
+                        ctx.textAlign = "center";
+                        ctx.fillText(topClean.toUpperCase().replace(/\s+/g, " "), targetW / 2, Math.round(30 * scale));
+                    }
+                    if (mainClean || subClean) {
+                        const footerText = subClean && mainClean ? `${subClean.toUpperCase()}: ${mainClean}` : (mainClean || subClean);
+                        const gradBot = ctx.createLinearGradient(0, targetH - Math.round(46 * scale), 0, targetH);
+                        gradBot.addColorStop(0, "rgba(0,0,0,0)");
+                        gradBot.addColorStop(1, "rgba(0,0,0,0.85)");
+                        ctx.fillStyle = gradBot;
+                        ctx.fillRect(0, targetH - Math.round(46 * scale), targetW, Math.round(46 * scale));
+
+                        ctx.fillStyle = "#f4f4f5";
+                        ctx.font = `700 ${Math.round(15 * scale)}px 'Oswald', Inter, sans-serif`;
+                        ctx.textAlign = "center";
+                        ctx.fillText(footerText, targetW / 2, targetH - Math.round(14 * scale));
+                    }
+                }
+            }
+
+            ctx.restore();
+        }
+
+        function updateTemplatePreview() {
+            const canvas = document.getElementById("tplPreviewCanvas");
+            if (!canvas) return;
+            const layout = appState.outputLayout || "9:16";
+            if (layout === "9:16") {
+                canvas.width = 216;
+                canvas.height = 384;
+            } else {
+                canvas.width = 320;
+                canvas.height = 180;
+            }
+            const ctx = canvas.getContext("2d");
+            const sourceVid = document.getElementById("sourceVideo");
+            const showText = document.getElementById("optTemplateText") ? document.getElementById("optTemplateText").checked : true;
+            const centerCrop = document.getElementById("optCenterCrop") ? document.getElementById("optCenterCrop").checked : true;
+            const optColorFilter = document.getElementById("optColorFilter") ? document.getElementById("optColorFilter").checked : true;
+            const topText = document.getElementById("tplTopTextInput")?.value || "CONTOH JUDUL HOOK CERITA DI SINI";
+            const bottomSubText = document.getElementById("tplBottomSubInput")?.value || "JUDUL FILM";
+            const bottomMainText = document.getElementById("tplBottomMainInput")?.value || "Nama Film Kamu";
+
+            drawRecapTemplateFrame(ctx, sourceVid, canvas.width, canvas.height, {
+                layout,
+                showText,
+                topText,
+                bottomSubText,
+                bottomMainText,
+                optColorFilter,
+                zoomFactor: 1.0,
+                centerCrop
+            });
         }
 
         // ==========================================
@@ -1276,6 +1613,12 @@
             const optCleanCut = document.getElementById("optCleanCut") ? document.getElementById("optCleanCut").checked : true;
             const optColorFilter = document.getElementById("optColorFilter") ? document.getElementById("optColorFilter").checked : true;
             const optZoom = document.getElementById("optZoom") ? document.getElementById("optZoom").checked : true;
+            const activeLayout = appState.outputLayout || "9:16";
+            const optTemplateText = document.getElementById("optTemplateText") ? document.getElementById("optTemplateText").checked : true;
+            const optCenterCrop = document.getElementById("optCenterCrop") ? document.getElementById("optCenterCrop").checked : true;
+            const tplTopText = document.getElementById("tplTopTextInput")?.value || "";
+            const tplBottomSubText = document.getElementById("tplBottomSubInput")?.value || "";
+            const tplBottomMainText = document.getElementById("tplBottomMainInput")?.value || "";
 
             const targetMinutes = parseInt(document.getElementById("targetDurationSelect")?.value) || 20;
             let targetTotalSeconds = targetMinutes * 60; // 180s (3m), 600s (10m), 900s (15m), 1200s (20m)
@@ -1307,11 +1650,17 @@
                 const canvas = document.getElementById("processingCanvas");
                 const ctx = canvas.getContext("2d");
 
-                // Dimensi canvas optimal (harus genap untuk standar encoder H.264 MP4)
-                const targetW = 640;
+                // Dimensi canvas sesuai layout pilihan (harus genap untuk standar encoder H.264 MP4)
                 const aspect = hiddenVid.videoHeight / hiddenVid.videoWidth || (9 / 16);
-                let targetH = Math.round(targetW * aspect);
-                if (targetH % 2 !== 0) targetH += 1;
+                let targetW = 640;
+                let targetH = 360;
+                if (activeLayout === "9:16") {
+                    targetW = 486;
+                    targetH = 864;
+                } else {
+                    targetH = Math.round(targetW * aspect);
+                    if (targetH % 2 !== 0) targetH += 1;
+                }
                 canvas.width = targetW;
                 canvas.height = targetH;
 
@@ -1484,25 +1833,22 @@
                         if (hiddenVid.currentTime - lastSampledTime >= minSampleInterval) {
                             lastSampledTime = hiddenVid.currentTime;
 
-                            ctx.save();
-                            ctx.clearRect(0, 0, targetW, targetH);
-
-                            if (optColorFilter) {
-                                ctx.filter = "contrast(1.08) saturate(1.12) brightness(1.02)";
-                            }
-
+                            let zoomFactor = 1.0;
                             if (optZoom) {
                                 const progress = Math.min(1.0, (hiddenVid.currentTime - startTime) / clipDurationSec);
-                                const zoomFactor = (i % 2 === 0) ? (1.03 + progress * 0.03) : (1.06 - progress * 0.03);
-                                const w = targetW * zoomFactor;
-                                const h = targetH * zoomFactor;
-                                const x = (targetW - w) / 2;
-                                const y = (targetH - h) / 2;
-                                ctx.drawImage(hiddenVid, x, y, w, h);
-                            } else {
-                                ctx.drawImage(hiddenVid, 0, 0, targetW, targetH);
+                                zoomFactor = (i % 2 === 0) ? (1.03 + progress * 0.03) : (1.06 - progress * 0.03);
                             }
-                            ctx.restore();
+
+                            drawRecapTemplateFrame(ctx, hiddenVid, targetW, targetH, {
+                                layout: activeLayout,
+                                showText: optTemplateText,
+                                topText: tplTopText,
+                                bottomSubText: tplBottomSubText,
+                                bottomMainText: tplBottomMainText,
+                                optColorFilter,
+                                zoomFactor,
+                                centerCrop: optCenterCrop
+                            });
 
                             if (canUseWebCodecs) {
                                 // Timestamp output MP4 terikat 100% dengan durasi klip aktual (Normal 1.0x Speed)
@@ -1553,8 +1899,14 @@
                     dlBtn.href = appState.processedVideoUrl;
                     dlBtn.download = "alur-cerita-anticopyright.mp4";
 
+                    const previewVid = document.getElementById("processedVideoPreview");
+                    if (previewVid) {
+                        previewVid.src = appState.processedVideoUrl;
+                        previewVid.load();
+                    }
+
                     const mbSize = Math.round(mp4Blob.size / (1024 * 1024));
-                    document.getElementById("clipSummaryBadge").textContent = `${appState.extractedFrames.length} Klip • Durasi: ${formatTime(totalSecondsRecorded)} (${mbSize} MB MP4 Normal Speed)`;
+                    document.getElementById("clipSummaryBadge").textContent = `${appState.extractedFrames.length} Klip • ${activeLayout} • ${formatTime(totalSecondsRecorded)} (${mbSize} MB)`;
                     document.getElementById("processedVideoResult").classList.remove("hidden");
                 } else if (mediaRecorder) {
                     await new Promise((resolve) => {
@@ -1568,8 +1920,14 @@
                             dlBtn.href = appState.processedVideoUrl;
                             dlBtn.download = `alur-cerita-anticopyright.${fallbackExt}`;
 
+                            const previewVid = document.getElementById("processedVideoPreview");
+                            if (previewVid) {
+                                previewVid.src = appState.processedVideoUrl;
+                                previewVid.load();
+                            }
+
                             const mbSize = Math.round(blob.size / (1024 * 1024));
-                            document.getElementById("clipSummaryBadge").textContent = `${appState.extractedFrames.length} Klip • Durasi: ${formatTime(totalSecondsRecorded)} (${mbSize} MB)`;
+                            document.getElementById("clipSummaryBadge").textContent = `${appState.extractedFrames.length} Klip • ${activeLayout} • ${formatTime(totalSecondsRecorded)} (${mbSize} MB)`;
                             document.getElementById("processedVideoResult").classList.remove("hidden");
                             resolve();
                         };
