@@ -234,7 +234,7 @@
                                     <option value="20" selected>🌟 YouTube Monetisasi (18 - 22 Menit) — [Rekomendasi 4.000 Jam Tayang]</option>
                                     <option value="15">⏱️ YouTube Standar (12 - 15 Menit)</option>
                                     <option value="10">⚡ YouTube Ringkas (8 - 10 Menit)</option>
-                                    <option value="3">🚀 Teaser / Shorts Preview (2 - 3 Menit)</option>
+                                    <option value="3">🚀 Short 3 Menit (Hook Awal • Tengah • Akhir, Tanpa Pembukaan)</option>
                                 </select>
                                 <div id="targetDurationBadgeDesc" class="mt-2 p-2.5 rounded-lg bg-zinc-900/60 border border-zinc-800/80 text-[11px] text-zinc-400 flex items-start gap-2">
                                     <i class="fa-solid fa-circle-info text-amber-400 mt-0.5"></i>
@@ -306,19 +306,11 @@
                                         <textarea id="tplTopTextInput" rows="2" oninput="updateTemplatePreview()" placeholder="Cth: FATAL !! TENTARA BARU&#10;LECEHKAN ANAK JENDRAL" class="w-full bg-studio-950 border border-zinc-700 focus:border-amber-500 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-zinc-500 outline-none transition resize-none"></textarea>
                                     </div>
 
-                                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                                        <div class="sm:col-span-4">
-                                            <label for="tplBottomSubInput" class="block text-[11px] font-semibold text-zinc-400 mb-1">
-                                                Label Kecil Bawah:
-                                            </label>
-                                            <input type="text" id="tplBottomSubInput" oninput="updateTemplatePreview()" placeholder="Cth: JUDUL FILM" class="w-full bg-studio-950 border border-zinc-700 focus:border-amber-500 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-zinc-500 outline-none transition">
-                                        </div>
-                                        <div class="sm:col-span-8">
-                                            <label for="tplBottomMainInput" class="block text-[11px] font-semibold text-zinc-300 mb-1">
-                                                Teks Bawah Utama (Judul Film):
-                                            </label>
-                                            <input type="text" id="tplBottomMainInput" oninput="updateTemplatePreview()" placeholder="Cth: THE CREATOR" class="w-full bg-studio-950 border border-zinc-700 focus:border-amber-500 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-zinc-500 outline-none transition">
-                                        </div>
+                                    <div>
+                                        <label for="tplBottomMainInput" class="block text-[11px] font-semibold text-zinc-300 mb-1">
+                                            Teks Bawah (Judul Film):
+                                        </label>
+                                        <input type="text" id="tplBottomMainInput" oninput="updateTemplatePreview()" placeholder="Cth: THE CREATOR" class="w-full bg-studio-950 border border-zinc-700 focus:border-amber-500 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-zinc-500 outline-none transition">
                                     </div>
 
                                     <label class="flex items-center justify-between cursor-pointer text-[11px] text-zinc-400 pt-1">
@@ -988,7 +980,6 @@
                 layout = "9:16",
                 showText = true,
                 topText = "",
-                bottomSubText = "",
                 bottomMainText = "",
                 optColorFilter = true,
                 zoomFactor = 1.0,
@@ -1072,7 +1063,6 @@
             ctx.filter = "none";
             if (showText) {
                 const topClean = (topText || "").trim();
-                const subClean = (bottomSubText || "").trim();
                 const mainClean = (bottomMainText || "").trim();
 
                 if (isPortrait) {
@@ -1087,30 +1077,15 @@
                         drawWrappedTemplateLines(ctx, topClean.toUpperCase(), targetW / 2, topCenterY, targetW - Math.round(36 * scale), lineH, 3);
                     }
 
-                    // TEKS BAWAH (Label Kecil + Judul Film Bold di area hitam bawah)
+                    // TEKS BAWAH (Judul Film Bold di area hitam bawah, bersih tanpa teks kecil subtitle)
                     const bottomStart = fgY + fgH;
                     const bottomHeight = targetH - bottomStart;
-                    if (subClean || mainClean) {
+                    if (mainClean) {
                         ctx.textAlign = "center";
-                        if (subClean && mainClean) {
-                            ctx.fillStyle = "#e4e4e7";
-                            ctx.font = `700 ${Math.round(13 * scale)}px Inter, sans-serif`;
-                            ctx.fillText(subClean.toUpperCase(), targetW / 2, bottomStart + Math.round(bottomHeight * 0.34));
-
-                            const mainFontSize = Math.round((mainClean.length > 26 ? 21 : 25) * scale);
-                            ctx.fillStyle = "#ffffff";
-                            ctx.font = `700 ${mainFontSize}px 'Oswald', 'Anton', Impact, sans-serif`;
-                            drawWrappedTemplateLines(ctx, mainClean, targetW / 2, bottomStart + Math.round(bottomHeight * 0.62), targetW - Math.round(40 * scale), Math.round(mainFontSize * 1.15), 2);
-                        } else if (mainClean) {
-                            const mainFontSize = Math.round((mainClean.length > 26 ? 22 : 26) * scale);
-                            ctx.fillStyle = "#ffffff";
-                            ctx.font = `700 ${mainFontSize}px 'Oswald', 'Anton', Impact, sans-serif`;
-                            drawWrappedTemplateLines(ctx, mainClean, targetW / 2, bottomStart + Math.round(bottomHeight * 0.48), targetW - Math.round(40 * scale), Math.round(mainFontSize * 1.15), 2);
-                        } else {
-                            ctx.fillStyle = "#e4e4e7";
-                            ctx.font = `700 ${Math.round(15 * scale)}px Inter, sans-serif`;
-                            ctx.fillText(subClean.toUpperCase(), targetW / 2, bottomStart + Math.round(bottomHeight * 0.48));
-                        }
+                        const mainFontSize = Math.round((mainClean.length > 26 ? 22 : 27) * scale);
+                        ctx.fillStyle = "#ffffff";
+                        ctx.font = `700 ${mainFontSize}px 'Oswald', 'Anton', Impact, sans-serif`;
+                        drawWrappedTemplateLines(ctx, mainClean, targetW / 2, bottomStart + Math.round(bottomHeight * 0.45), targetW - Math.round(40 * scale), Math.round(mainFontSize * 1.15), 2);
                     }
                 } else {
                     // Overlay bersih untuk 16:9 YouTube jika Teks Atas/Bawah dicentang
@@ -1126,8 +1101,7 @@
                         ctx.textAlign = "center";
                         ctx.fillText(topClean.toUpperCase().replace(/\s+/g, " "), targetW / 2, Math.round(30 * scale));
                     }
-                    if (mainClean || subClean) {
-                        const footerText = subClean && mainClean ? `${subClean.toUpperCase()}: ${mainClean}` : (mainClean || subClean);
+                    if (mainClean) {
                         const gradBot = ctx.createLinearGradient(0, targetH - Math.round(46 * scale), 0, targetH);
                         gradBot.addColorStop(0, "rgba(0,0,0,0)");
                         gradBot.addColorStop(1, "rgba(0,0,0,0.85)");
@@ -1137,7 +1111,7 @@
                         ctx.fillStyle = "#f4f4f5";
                         ctx.font = `700 ${Math.round(15 * scale)}px 'Oswald', Inter, sans-serif`;
                         ctx.textAlign = "center";
-                        ctx.fillText(footerText, targetW / 2, targetH - Math.round(14 * scale));
+                        ctx.fillText(mainClean, targetW / 2, targetH - Math.round(14 * scale));
                     }
                 }
             }
@@ -1162,14 +1136,12 @@
             const centerCrop = document.getElementById("optCenterCrop") ? document.getElementById("optCenterCrop").checked : true;
             const optColorFilter = document.getElementById("optColorFilter") ? document.getElementById("optColorFilter").checked : true;
             const topText = document.getElementById("tplTopTextInput")?.value || "CONTOH JUDUL HOOK CERITA DI SINI";
-            const bottomSubText = document.getElementById("tplBottomSubInput")?.value || "JUDUL FILM";
-            const bottomMainText = document.getElementById("tplBottomMainInput")?.value || "Nama Film Kamu";
+            const bottomMainText = document.getElementById("tplBottomMainInput")?.value || "Judul Film Kamu";
 
             drawRecapTemplateFrame(ctx, sourceVid, canvas.width, canvas.height, {
                 layout,
                 showText,
                 topText,
-                bottomSubText,
                 bottomMainText,
                 optColorFilter,
                 zoomFactor: 1.0,
@@ -1317,7 +1289,7 @@
             });
         }
 
-        // Hitung rencana pembagian klip agar UI, Ekstrak Cepat, dan Pemotong MP4 selalu konsisten
+        // Hitung rencana pembagian klip (melewati pembukaan/logo & credit akhir, khusus 3 menit memakai Hook Awal/Tengah/Akhir)
         function getDurationClipPlan(filmDuration) {
             const targetMinutes = parseInt(document.getElementById("targetDurationSelect")?.value) || 20;
             let targetTotalSeconds = targetMinutes * 60;
@@ -1326,7 +1298,7 @@
 
             if (targetMinutes <= 3) {
                 numScenes = 15;
-                clipDurationSec = 12; // 15 klip x 12s = 180s (03:00)
+                clipDurationSec = 12; // 15 klip (5 Hook Awal + 5 Hook Tengah + 5 Hook Akhir) x 12s = 180s (03:00)
             } else if (targetMinutes <= 10) {
                 numScenes = 30;
                 clipDurationSec = 20; // 30 klip x 20s = 600s (10:00)
@@ -1338,20 +1310,140 @@
                 clipDurationSec = 30; // 40 klip x 30s = 1.200s (20:00)
             }
 
+            const safeDur = filmDuration && filmDuration > 0 ? filmDuration : targetTotalSeconds;
             if (filmDuration && filmDuration > 0 && filmDuration < targetTotalSeconds) {
-                targetTotalSeconds = Math.max(15, filmDuration * 0.95);
+                targetTotalSeconds = Math.max(15, filmDuration * 0.90);
                 clipDurationSec = Math.max(4, Math.floor(targetTotalSeconds / numScenes));
             }
 
-            const maxPossibleStart = Math.max(0.5, (filmDuration || targetTotalSeconds) - clipDurationSec - 0.5);
-            const interval = Math.max(clipDurationSec * 0.8, maxPossibleStart / (numScenes - 1 || 1));
+            // Lewati bagian pembukaan/logo studio di awal & credit title di akhir film
+            const introSkipSec = safeDur > 300 ? Math.min(180, Math.max(25, safeDur * 0.06)) : Math.max(3, safeDur * 0.06);
+            const outroEndSec = Math.max(introSkipSec + clipDurationSec + 2, safeDur * 0.92 - clipDurationSec);
+
             const timestamps = [];
-            for (let idx = 0; idx < numScenes; idx++) {
-                const t = Math.min(maxPossibleStart, 0.5 + idx * interval);
-                timestamps.push(t);
+            const hookZones = [];
+
+            if (targetMinutes <= 3) {
+                // Khusus Short 3 Menit: 3 Zona Hook (5 Hook Awal, 5 Hook Tengah, 5 Hook Akhir) tanpa pembukaan & credit
+                const zones = [
+                    { name: "Hook Awal", startPct: 0.08, endPct: 0.25, count: 5 },
+                    { name: "Hook Tengah", startPct: 0.42, endPct: 0.60, count: 5 },
+                    { name: "Hook Akhir", startPct: 0.74, endPct: 0.89, count: 5 }
+                ];
+                zones.forEach(z => {
+                    const zStart = Math.max(introSkipSec, safeDur * z.startPct);
+                    const zEnd = Math.min(outroEndSec, Math.max(zStart + 2, safeDur * z.endPct));
+                    const step = z.count > 1 ? (zEnd - zStart) / (z.count - 1) : 0;
+                    for (let k = 0; k < z.count; k++) {
+                        timestamps.push(Math.min(outroEndSec, zStart + k * step));
+                        hookZones.push(z.name);
+                    }
+                });
+            } else {
+                const span = Math.max(1, outroEndSec - introSkipSec);
+                const interval = span / Math.max(1, numScenes - 1);
+                for (let idx = 0; idx < numScenes; idx++) {
+                    const t = Math.min(outroEndSec, introSkipSec + idx * interval);
+                    timestamps.push(t);
+                    hookZones.push(idx < numScenes * 0.33 ? "Pembuka Cerita" : (idx < numScenes * 0.67 ? "Konflik Tengah" : "Klimaks Akhir"));
+                }
             }
 
-            return { targetMinutes, targetTotalSeconds, numScenes, clipDurationSec, timestamps };
+            return { targetMinutes, targetTotalSeconds, numScenes, clipDurationSec, timestamps, hookZones, introSkipSec, outroEndSec };
+        }
+
+        // Pemindai visual cepat khusus Short 3 Menit untuk memilih momen aksi/kontras paling menarik di Hook Awal, Hook Tengah, & Hook Akhir
+        async function resolveHookZonePlan(video, filmDuration, progressLabel = null) {
+            const plan = getDurationClipPlan(filmDuration);
+            if (plan.targetMinutes > 3 || filmDuration < 45) {
+                return plan;
+            }
+
+            try {
+                const scanCanvas = document.createElement("canvas");
+                scanCanvas.width = 48;
+                scanCanvas.height = 27;
+                const scanCtx = scanCanvas.getContext("2d", { willReadFrequently: true });
+
+                const safeStartFloor = Math.min(180, Math.max(25, filmDuration * 0.06));
+                const safeEndCeil = Math.max(safeStartFloor + plan.clipDurationSec + 2, filmDuration * 0.90 - plan.clipDurationSec);
+
+                const zones = [
+                    { name: "Hook Awal", startPct: 0.08, endPct: 0.25, count: 5, candidates: 8 },
+                    { name: "Hook Tengah", startPct: 0.42, endPct: 0.60, count: 5, candidates: 8 },
+                    { name: "Hook Akhir", startPct: 0.74, endPct: 0.89, count: 5, candidates: 8 }
+                ];
+
+                const pickedTimestamps = [];
+                const pickedZones = [];
+
+                const sampleLumaContrast = async (t) => {
+                    await seekVideo(video, t, 2500);
+                    scanCtx.drawImage(video, 0, 0, 48, 27);
+                    const d1 = scanCtx.getImageData(0, 0, 48, 27).data;
+                    let sum = 0;
+                    const luma = new Float32Array(48 * 27);
+                    for (let p = 0, i = 0; p < d1.length; p += 4, i++) {
+                        const l = 0.299 * d1[p] + 0.587 * d1[p + 1] + 0.114 * d1[p + 2];
+                        luma[i] = l;
+                        sum += l;
+                    }
+                    const mean = sum / luma.length;
+                    let varSum = 0;
+                    for (let i = 0; i < luma.length; i++) varSum += (luma[i] - mean) * (luma[i] - mean);
+                    const contrast = Math.sqrt(varSum / luma.length);
+
+                    // Bandingkan dengan frame +1.8s untuk ukur pergerakan aksi adegan
+                    const t2 = Math.min(filmDuration - 0.5, t + 1.8);
+                    await seekVideo(video, t2, 2500);
+                    scanCtx.drawImage(video, 0, 0, 48, 27);
+                    const d2 = scanCtx.getImageData(0, 0, 48, 27).data;
+                    let motion = 0;
+                    for (let p = 0, i = 0; p < d2.length; p += 4, i++) {
+                        const l2 = 0.299 * d2[p] + 0.587 * d2[p + 1] + 0.114 * d2[p + 2];
+                        motion += Math.abs(l2 - luma[i]);
+                    }
+                    motion /= luma.length;
+
+                    // Penalti jika layar gelap/fade hitam (biasanya intro/credit)
+                    const darkPenalty = (mean < 22 || mean > 235) ? 0.25 : 1.0;
+                    return (motion * 2.0 + contrast * 0.8) * darkPenalty;
+                };
+
+                for (const z of zones) {
+                    if (progressLabel) {
+                        progressLabel.textContent = `Mencari momen terbaik di ${z.name} (melewati pembukaan/credit)...`;
+                    }
+                    const zStart = Math.max(safeStartFloor, filmDuration * z.startPct);
+                    const zEnd = Math.min(safeEndCeil, Math.max(zStart + 3, filmDuration * z.endPct));
+                    const step = (zEnd - zStart) / Math.max(1, z.candidates - 1);
+
+                    const scored = [];
+                    for (let c = 0; c < z.candidates; c++) {
+                        const t = Math.min(safeEndCeil, zStart + c * step);
+                        const score = await sampleLumaContrast(t);
+                        scored.push({ t, score });
+                    }
+
+                    // Ambil 5 skor tertinggi lalu urutkan kembali secara kronologis
+                    const top = scored
+                        .sort((a, b) => b.score - a.score)
+                        .slice(0, z.count)
+                        .sort((a, b) => a.t - b.t);
+
+                    top.forEach(item => {
+                        pickedTimestamps.push(item.t);
+                        pickedZones.push(z.name);
+                    });
+                }
+
+                if (pickedTimestamps.length === plan.numScenes) {
+                    return { ...plan, timestamps: pickedTimestamps, hookZones: pickedZones };
+                }
+            } catch (e) {
+                console.warn("Hook zone scan fallback ke pembagian zona standar:", e);
+            }
+            return plan;
         }
 
         // Helper untuk sinkronisasi render frame video berikutnya (Aman untuk Background Tab!)
@@ -1407,7 +1499,7 @@
             } else if (val >= 10) {
                 desc.innerHTML = `<i class="fa-solid fa-circle-info text-indigo-400 mt-0.5"></i> <span>Target <strong>~10 Menit</strong>: Mencakup <strong>30 klip</strong> (@20 detik) sepanjang alur film dan naskah narasi ~1.250 kata.</span>`;
             } else {
-                desc.innerHTML = `<i class="fa-solid fa-circle-info text-emerald-400 mt-0.5"></i> <span>Target <strong>~3 Menit</strong>: Mencakup <strong>15 klip</strong> (@12 detik) untuk teaser/Shorts dan naskah narasi ringkas ~350 kata.</span>`;
+                desc.innerHTML = `<i class="fa-solid fa-circle-info text-emerald-400 mt-0.5"></i> <span>Target <strong>~3 Menit (Short)</strong>: Mencakup <strong>15 klip</strong> (@12 detik) khusus <strong>Hook Awal + Hook Tengah + Hook Akhir</strong> (otomatis melewati pembukaan/logo & credit).</span>`;
             }
         }
 
@@ -1464,7 +1556,7 @@
                 });
 
                 const filmDuration = hiddenVid.duration;
-                const { clipDurationSec, timestamps } = getDurationClipPlan(filmDuration);
+                const { clipDurationSec, timestamps, hookZones } = await resolveHookZonePlan(hiddenVid, filmDuration, progressLabel);
                 const aspect = hiddenVid.videoHeight / hiddenVid.videoWidth || (9 / 16);
 
                 const aiCanvas = document.createElement("canvas");
@@ -1486,7 +1578,8 @@
                     const timelineEnd = formatTime(clipEndSec);
                     const targetWordsForClip = Math.max(15, Math.round(clipDurationSec * 2.2));
 
-                    progressLabel.textContent = `Ekstrak cepat klip #${i + 1}/${timestamps.length} (${timelineStart} - ${timelineEnd})...`;
+                    const zoneLabel = hookZones[i] || "Adegan Film";
+                    progressLabel.textContent = `Ekstrak ${zoneLabel} • klip #${i + 1}/${timestamps.length} (${timelineStart} - ${timelineEnd})...`;
 
                     // Seek cepat ke Awal, Tengah (45%), & Akhir (85%) klip tanpa menunggu playback real-time
                     await seekVideo(hiddenVid, startTime);
@@ -1506,6 +1599,7 @@
 
                     appState.extractedFrames.push({
                         clipIndex: i + 1,
+                        hookZone: zoneLabel,
                         timelineStart,
                         timelineEnd,
                         clipStartSec,
@@ -1617,7 +1711,6 @@
             const optTemplateText = document.getElementById("optTemplateText") ? document.getElementById("optTemplateText").checked : true;
             const optCenterCrop = document.getElementById("optCenterCrop") ? document.getElementById("optCenterCrop").checked : true;
             const tplTopText = document.getElementById("tplTopTextInput")?.value || "";
-            const tplBottomSubText = document.getElementById("tplBottomSubInput")?.value || "";
             const tplBottomMainText = document.getElementById("tplBottomMainInput")?.value || "";
 
             const targetMinutes = parseInt(document.getElementById("targetDurationSelect")?.value) || 20;
@@ -1665,7 +1758,7 @@
                 canvas.height = targetH;
 
                 const filmDuration = hiddenVid.duration;
-                const { clipDurationSec, timestamps } = getDurationClipPlan(filmDuration);
+                const { clipDurationSec, timestamps, hookZones } = await resolveHookZonePlan(hiddenVid, filmDuration, progressLabel);
 
                 appState.extractedFrames = [];
 
@@ -1750,7 +1843,8 @@
                     const timelineEnd = formatTime(clipEndSec);
                     const targetWordsForClip = Math.max(15, Math.round(clipDurationSec * 2.2));
 
-                    progressLabel.textContent = `Memotong klip #${i + 1}/${timestamps.length} (${timelineStart} - ${timelineEnd}) • Normal 1.0x Speed...`;
+                    const zoneLabel = hookZones[i] || "Adegan Film";
+                    progressLabel.textContent = `Memotong ${zoneLabel} • klip #${i + 1}/${timestamps.length} (${timelineStart} - ${timelineEnd}) • Normal 1.0x Speed...`;
 
                     if (mediaRecorder && mediaRecorder.state === "recording") {
                         try { mediaRecorder.pause(); } catch (_) {}
@@ -1776,6 +1870,7 @@
                     const startB64 = dataUrl.split(",")[1];
                     const frameEntry = {
                         clipIndex: i + 1,
+                        hookZone: zoneLabel,
                         timelineStart,
                         timelineEnd,
                         clipStartSec,
@@ -1843,7 +1938,6 @@
                                 layout: activeLayout,
                                 showText: optTemplateText,
                                 topText: tplTopText,
-                                bottomSubText: tplBottomSubText,
                                 bottomMainText: tplBottomMainText,
                                 optColorFilter,
                                 zoomFactor,
@@ -1993,8 +2087,15 @@
             appState.extractedFrames.forEach((frame, idx) => {
                 const card = document.createElement("div");
                 card.className = "relative rounded-lg overflow-hidden border border-zinc-800 bg-black group aspect-video";
+                const zoneColors = {
+                    "Hook Awal": "bg-rose-500/90 text-white",
+                    "Hook Tengah": "bg-amber-500/90 text-black",
+                    "Hook Akhir": "bg-emerald-500/90 text-black"
+                };
+                const zoneClass = zoneColors[frame.hookZone] || "bg-indigo-500/80 text-white";
                 card.innerHTML = `
                     <img src="${frame.dataUrl}" alt="Adegan ${idx + 1}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">
+                    ${frame.hookZone ? `<span class="absolute top-1 left-1 text-[9px] font-bold px-1.5 py-0.5 rounded ${zoneClass} shadow">${frame.hookZone}</span>` : ''}
                     <div class="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent px-1.5 py-1 flex items-center justify-between text-[10px]">
                         <span class="font-bold text-indigo-300">#${idx + 1} (${frame.clipDurationSec || 12}s)</span>
                         <span class="text-zinc-300 font-mono">${frame.timelineStart || frame.timeFormatted}</span>
@@ -2262,7 +2363,7 @@
                     }
 
                     const batchGuide = batchFrames.map(f =>
-                        `• Klip #${f.clipIndex} [${f.timelineStart} - ${f.timelineEnd}, durasi ${f.clipDurationSec}s]: Wajib ~${f.targetWords} kata.`
+                        `• Klip #${f.clipIndex} [${f.hookZone || 'Adegan'} | ${f.timelineStart} - ${f.timelineEnd}, durasi ${f.clipDurationSec}s]: Wajib ~${f.targetWords} kata.`
                     ).join("\n");
 
                     const parts = [
